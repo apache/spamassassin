@@ -1621,6 +1621,7 @@ sub _tokenize_mail_addrs {
   ($addr =~ /(.+)\@(.+)$/) or return ();
   my @toks;
   push(@toks, "U*".$1, "D*".$2);
+  return @toks if length($2) > 255;  # longer than a domain name can be
   $_ = $2; while (s/^[^\.]+\.(.+)$/$1/gs) { push(@toks, "D*".$1); }
   return @toks;
 }
