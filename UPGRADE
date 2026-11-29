@@ -114,6 +114,14 @@ Note for Users Upgrading to SpamAssassin 4.0.3
   (default 10 seconds) limits how long the DMARC check can take, as
   spf_timeout and dkim_timeout do for SPF and DKIM.
 
+- SpamAssassin is now stricter about SPF results that it reuses from
+  headers. This matters only if a mail server at your site adds
+  Received-SPF headers to incoming mail before SpamAssassin scans it.
+  Such a header should name the envelope sender with envelope-from=.
+  An SPF result from a header without it no longer counts toward
+  welcomelist_from_spf or welcomelist_auth entries, or toward a DMARC
+  pass.
+
 - New configuration option: multipart_alternative_preferred_part
   When set to "text/html" or "text/plain", only the preferred part type
   from multipart/alternative sections will be used for rendered body text,
