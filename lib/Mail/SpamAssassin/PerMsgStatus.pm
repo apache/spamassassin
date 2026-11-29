@@ -2444,7 +2444,10 @@ sub _get {
       # Note: parse_header_addresses always called with raw undecoded value
       # Skip invalid addresses here
       my @addrs = parse_header_addresses($line);
-      push @{$self->{address_details}->{$request_lc}}, @addrs; # Bug 8342: save for later
+      # Bug 8342: save one invalid address for the check_invalid_* rules
+      my ($invalid) = grep { $_->{invalid} } @addrs;
+      push @{$self->{address_details}->{$request_lc}}, $invalid
+        if $invalid && !$self->{address_details}->{$request_lc};
       if (@addrs) {
         if ($getaddr) {
           foreach my $addr (@addrs) {
