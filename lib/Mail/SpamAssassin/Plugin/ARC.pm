@@ -315,7 +315,7 @@ sub _check_signature {
   $str =~ s/\012/\015\012/gs  if $pms->{msg}->{line_ending} ne "\015\012";
 
   if (!_header_whitespace_ok(\$str)) {
-    dbg("arc: header field name or signature field with a run of more ".
+    dbg("arc: header field name or ARC field with a run of more ".
         "than 100 whitespace characters, not verifying");
     $pms->{arc_signed} = 1  if defined $pms->{msg}->get_header('ARC-Seal');
     $pms->{arc_signatures_ready} = 1;
@@ -343,16 +343,6 @@ sub _check_signature {
     return;
   }
 
-  eval {
-    $verifier->PRINT($str);
-    1;
-  } or do {
-    my $eval_stat = $@ ne '' ? $@ : "errno=$!";  chomp $eval_stat;
-    dbg("arc: verification failed, intercepted error: $eval_stat");
-    return 0;
-  };
-  undef $str;
-
   my $timeout = $conf->{arc_timeout};
   my $timer = Mail::SpamAssassin::Timeout->new(
                 { secs => $timeout, deadline => $pms->{master_deadline} });
@@ -366,7 +356,12 @@ sub _check_signature {
   }
   local $self->{main}->{resolver}->{send_deadline} = $deadline;
 
+  # PRINT parses the header, so it runs under the timer too
+  my $printed;
   my $err = $timer->run_and_catch(sub {
+    $verifier->PRINT($str);
+    $printed = 1;
+    undef $str;
     dbg("arc: performing public ARC key lookup and signature verification");
     $verifier->CLOSE();
 
@@ -376,6 +371,11 @@ sub _check_signature {
   if ($timer->timed_out()) {
     dbg("arc: public key lookup or verification timed out after %s s",
         $timeout);
+    $pms->{arc_signed} = 1  if defined $pms->{msg}->get_header('ARC-Seal');
+  } elsif ($err && !$printed) {
+    chomp $err;
+    dbg("arc: verification failed, intercepted error: $err");
+    return 0;
   } elsif ($err) {
     chomp $err;
     dbg("arc: ARC public key lookup or verification failed: $err");
@@ -390,9 +390,9 @@ sub _check_signature {
 
 # Return false if a header field of $$strref (with CRLF line endings, as it
 # is given to Mail::DKIM) has a run of more than 100 whitespace characters
-# before its first colon, or anywhere in an ARC-Seal or ARC-Message-Signature
-# field, which no legitimate field has.  The header is split into fields the
-# way Mail::DKIM::MessageParser does it.
+# before its first colon, or anywhere in an ARC-Seal, ARC-Message-Signature
+# or ARC-Authentication-Results field, which no legitimate field has.  The
+# header is split into fields the way Mail::DKIM::MessageParser does it.
 sub _header_whitespace_ok {
   my($strref) = @_;
 
@@ -410,7 +410,7 @@ sub _header_whitespace_ok {
     my $i = index($field, ':');
     next if $i < 1;
     return 0 if substr($field, 0, $i) =~ /\s{101}/;
-    return 0 if $field =~ /^ARC-(?:Seal|Message-Signature)\s*:/i &&
+    return 0 if $field =~ /^ARC-(?:Seal|Message-Signature|Authentication-Results)\s*:/i &&
                 $field =~ /\s{101}/;
   }
   return 1;
