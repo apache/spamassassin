@@ -166,7 +166,7 @@ sub _run {      # private
   # it will not require malloc() be called if it fires
   my $timedout = 0;
 
-  my($oldalarm, $handler);
+  my($oldalarm, $handler, $near_outer);
   if (defined $secs) {
     # stop the timer, collect remaining time
     $oldalarm = alarm(0);  # 0 when disarmed, undef on error
@@ -192,6 +192,8 @@ sub _run {      # private
         dbg("timed: %s ignoring an alarm with no handler, %s s left", $id, $oldalarm);
         $oldalarm = 0;
       }
+      # alarm() gives whole seconds: within a second of $secs it is not shorter
+      $near_outer = 1  if $oldalarm && $oldalarm + 1 >= $secs;
     }
     $self->{end_time} = $start_time + $secs;  # needed by reset()
     # Re-arm before dying: the die is often caught by an inner eval (the one
@@ -216,7 +218,7 @@ sub _run {      # private
       $self->{timed_out} = 1;
       &$handler;
 
-    } elsif ($oldalarm && $oldalarm < $secs) {  # run under an outer timer
+    } elsif ($oldalarm && $oldalarm < $secs && !$near_outer) {  # run under an outer timer
       # just restore outer timer, a timeout signal will be handled there
     # dbg("timed: %s alarm(%.3f) - outer", $id, $oldalarm);
       $expiration[0] = $start_time + $oldalarm;
