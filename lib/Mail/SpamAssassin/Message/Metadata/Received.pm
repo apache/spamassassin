@@ -462,8 +462,9 @@ sub parse_received_line {
 # ---------------------------------------------------------------------------
 
   if (s/^from //) {
-    # try to catch enveloper senders
-    if (/(?:return-path:? |envelope-(?:sender|from)[ =])(\S+)\b/i) {
+    # try to catch envelope senders, only in a comment such as
+    # "(envelope-from <x>)", since a HELO or recipient is the client's text
+    if (/\((?:return-path:? |envelope-(?:sender|from)[ =])(\S+)\b/i) {
       $envfrom = $1;
     }
 

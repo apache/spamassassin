@@ -340,15 +340,11 @@ sub _check_dmarc {
   return if index($from_addr, '@') == -1;
   my $from_domain = ($pms->get('From:first:addr:host'))[0];
 
-  my $mfrom_domain = ($pms->get('EnvelopeFrom:first:addr:host'))[0];
-  if (!defined $mfrom_domain) {
-    $mfrom_domain = ($pms->get('From:first:addr:domain'))[0];
-    return if !defined $mfrom_domain;
-    dbg("EnvelopeFrom header not found, using From");
-  }
-  if(!is_fqdn_valid($mfrom_domain)) {
-    dbg("Invalid domain name $mfrom_domain");
-    return;
+  # the domain of the envelope sender the SPF result is for
+  my ($mfrom_domain) = ($pms->{spf_sender} // '') =~ /([^\@]*)\z/;
+  if (!is_fqdn_valid($mfrom_domain)) {
+    dbg("no valid domain for an SPF mfrom result");
+    undef $mfrom_domain;
   }
 
   my $spf_status = 'none';
@@ -401,11 +397,11 @@ sub _check_dmarc {
                 { secs => $timeout, deadline => $pms->{master_deadline} });
   my $err = $timer->run_and_catch(sub {
     $dmarc->spf([
-      {
+      (defined $mfrom_domain ? {
         scope  => 'mfrom',
         domain => $mfrom_domain,
         result => $spf_status,
-      },
+      } : ()),
       {
         scope  => 'helo',
         domain => $lasthop->{lc_helo},
@@ -415,11 +411,11 @@ sub _check_dmarc {
     $result = $dmarc->validate();
   });
   if ($timer->timed_out()) {
-    dbg("timed out after $timeout s evaluating domain $mfrom_domain");
+    dbg("timed out after $timeout s evaluating domain $from_domain");
     return;
   }
   if ($err) {
-    dbg("error while evaluating domain $mfrom_domain: $err");
+    dbg("error while evaluating domain $from_domain: $err");
     return;
   }
 
