@@ -1859,14 +1859,32 @@ sub accept_a_conn {
       # in that case.
       info("spamd: skipped large message in %3.1f seconds", time - $start);
     }
-    doskip_or_ping($method, $version,
-                   $start, $remote_hostname, $remote_hostaddr);
+    # the headers of a protocol 1.5 request are read under the socket timeout
+    eval {
+      Mail::SpamAssassin::Util::trap_sigalrm_fully(sub {
+                          die "tcp timeout";
+                        });
+      alarm $timeout_tcp if ($timeout_tcp);
+      doskip_or_ping($method, $version,
+                     $start, $remote_hostname, $remote_hostaddr);
+    };
+    alarm 0;
+
+    if ($@) {
+      if ($@ =~ /tcp timeout/) {
+        service_timeout("($timeout_tcp second socket timeout reading input from client)");
+      } else {
+        warn "spamd: $@";
+      }
+      $client->close;
+      return 0;
+    }
   }
 
   # If it was none of the above, then we don't know what it was.
 
   else {
-    protocol_error($_);
+    protocol_error(substr($_, 0, 256));  # echo and log at most 256 bytes
   }
 
   # Close out our connection to the client ...
@@ -3948,16 +3966,18 @@ equal load and no scaling takes place.
 
 =item B<--timeout-tcp>=I<number>
 
-This option specifies the number of seconds to wait for headers from a
-client (spamc) before closing the connection.  The minimum value is C<1>, 
+This option specifies the number of seconds to wait for the request line
+from a client (spamc) before closing the connection. The headers of a PING
+or SKIP request are read under the same timeout.  The minimum value is C<1>,
 the default value is C<30>, and a value of C<0> will disable socket
 timeouts completely.
 
 =item B<--timeout-child>=I<number>
 
 This option specifies the number of seconds to wait for a spamd child to
-process or check a message.  The minimum value is C<1>, the default 
-value is C<300>, and a value of C<0> will disable child timeouts completely.
+read the rest of a request and process or check a message.  The minimum
+value is C<1>, the default value is C<300>, and a value of C<0> will
+disable child timeouts completely.
 
 =item B<-H> I<directory>, B<--helper-home-dir>=I<directory>
 
