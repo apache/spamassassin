@@ -1077,7 +1077,6 @@ sub _parse_multipart {
   my $found_last_end_boundary;
   my $inner_dash_boundary;
   my $last_delimiter;
-  my $partcnt = 0;
 
   my $line_count = @{$body};
   foreach ( @{$body} ) {
@@ -1191,8 +1190,8 @@ sub _parse_multipart {
 	}
       }
 
-      # Maximum parts to process, simply skip the rest of the parts
-      if (++$partcnt == 1000) {
+      # Maximum parts to process in the message, simply skip the rest
+      if (++$self->{mimepart_count} >= 1000) {
         dbg("message: mimepart limit exceeded, stopping parsing");
         $self->{'mimepart_limit_exceeded'} = 1;
         return;
