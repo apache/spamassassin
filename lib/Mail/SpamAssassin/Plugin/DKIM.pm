@@ -135,6 +135,7 @@ use Mail::SpamAssassin::Plugin;
 use Mail::SpamAssassin::Logger;
 use Mail::SpamAssassin::Timeout;
 use Mail::SpamAssassin::Util qw(idn_to_ascii);
+use Mail::SpamAssassin::Constants qw(MAX_ADSP_DOMAINS);
 use version;
 
 use strict;
@@ -1248,6 +1249,10 @@ sub _check_dkim_adsp {
   # collect only fully qualified domain names, allow '-', think of IDN
   my @author_domains = grep { /.\.[a-z-]{2,}\z/si }
                             keys %{$pms->{dkim_author_domains}};
+  if (@author_domains > MAX_ADSP_DOMAINS) {
+    @author_domains = (sort @author_domains)[0 .. MAX_ADSP_DOMAINS - 1];
+    $pms->{msg}->{'dkim_adsp_truncated'} = 1;
+  }
 
   my %label =
    ('D' => 'discardable', 'A' => 'all', 'U' => 'unknown', 'N' => 'nxdomain',

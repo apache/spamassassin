@@ -207,7 +207,7 @@ use Mail::SpamAssassin::Plugin;
 use Mail::SpamAssassin::Util qw(decode_dns_question_entry idn_to_ascii
                                 compile_regexp is_fqdn_valid);
 use Mail::SpamAssassin::Logger;
-use Mail::SpamAssassin::Constants qw(:ip);
+use Mail::SpamAssassin::Constants qw(:ip MAX_ASKDNS_TAG_VALUES);
 use version 0.77;
 
 our @ISA = qw(Mail::SpamAssassin::Plugin);
@@ -418,6 +418,10 @@ sub launch_queries {
         if (!exists $pms->{askdns_tag_cache}{$tag}) {
           my $valref = $pms->get_tag_raw($tag);
           my @vals = grep { defined $_ && $_ ne '' } (ref $valref ? @$valref : $valref);
+          if (@vals > MAX_ASKDNS_TAG_VALUES) {
+            splice(@vals, MAX_ASKDNS_TAG_VALUES);
+            $pms->{msg}->{'askdns_tag_truncated'} = 1;
+          }
           # Paranoid check for undefined tag
           if (!@vals) {
             dbg("askdns: skipping rule $rulename, no value found for tag: $tag");

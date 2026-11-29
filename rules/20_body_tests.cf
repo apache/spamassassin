@@ -178,6 +178,9 @@ describe HANDLER_PART_LIMIT_EXCEEDED	Message has too many extracted parts
 body ZIP_ENTRY_LIMIT_EXCEEDED	eval:check_msg_parse_flags('zip_entry_limit_exceeded')
 describe ZIP_ENTRY_LIMIT_EXCEEDED	Zip archive has too many entries to open
 
+body ASKDNS_LIMIT_EXCEEDED	eval:check_msg_parse_flags('askdns_tag_truncated')
+describe ASKDNS_LIMIT_EXCEEDED	Message has too many tag values for AskDNS queries
+
 endif
 
 ###########################################################################

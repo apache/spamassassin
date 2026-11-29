@@ -326,7 +326,8 @@ option.  See the C<Mail::SpamAssassin::Conf> POD for details on C<rbl_timeout>.
 package Mail::SpamAssassin::Plugin::URIDNSBL;
 
 use Mail::SpamAssassin::Plugin;
-use Mail::SpamAssassin::Constants qw(:ip);
+use Mail::SpamAssassin::Constants qw(:ip MAX_URIDNSBL_NS_RECORDS
+                                     MAX_URIDNSBL_ADDRESSES);
 use Mail::SpamAssassin::Util qw(idn_to_ascii reverse_ip_address);
 use Mail::SpamAssassin::Logger;
 use strict;
@@ -971,6 +972,7 @@ sub complete_ns_lookup {
   my $seen_lookups = $pms->{uridnsbl_seen_lookups};
 
   my $j = 0;
+  my $ns_count = 0;
   foreach my $rr (@answer) {
     $j++;
     my $str = $rr->string;
@@ -979,6 +981,10 @@ sub complete_ns_lookup {
     dbg("uridnsbl: got($j) NS for $ent->{lookup}: $str");
 
     if ($rr->type eq 'NS') {
+      if (++$ns_count > MAX_URIDNSBL_NS_RECORDS) {
+        $pms->got_hit('URIBL_LIMIT_EXCEEDED', '', ruletype => 'eval');
+        last;
+      }
       my $nsmatch = lc $rr->nsdname;  # available since at least Net::DNS 0.14
       my $nsrhblstr = $nsmatch;
       my $fullnsrhblstr = $nsmatch;
@@ -1057,10 +1063,15 @@ sub complete_a_lookup {
     join(',', @{$ent->{rulename}}));
 
   my $j = 0;
+  my $a_count = 0;
   my @answer = $pkt->answer;
   foreach my $rr (@answer) {
     $j++;
     next if $rr->type ne 'A';
+    if (++$a_count > MAX_URIDNSBL_ADDRESSES) {
+      $pms->got_hit('URIBL_LIMIT_EXCEEDED', '', ruletype => 'eval');
+      last;
+    }
     my $ip_address = $rr->address;
     dbg("uridnsbl: complete_a_lookup got(%d) A for %s: %s",
         $j, $ent->{lookup}, $ip_address);

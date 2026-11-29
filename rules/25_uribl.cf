@@ -390,4 +390,8 @@ uridnsbl_skip_domain docs.google.com etuovi.com iki.fi nflxext.com nflximg.com
 uridnsbl_skip_domain nflximg.net outlook.com postnord.com postnord.fi postnord.no
 uridnsbl_skip_domain saunalahti.fi
 
+body      URIBL_LIMIT_EXCEEDED  eval:check_uridnsbl('URIBL_LIMIT_EXCEEDED')
+describe  URIBL_LIMIT_EXCEEDED  Contains a URL with too many name servers or addresses to look up
+tflags    URIBL_LIMIT_EXCEEDED  net
+
 endif   # Mail::SpamAssassin::Plugin::URIDNSBL
