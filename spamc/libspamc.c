@@ -1527,7 +1527,7 @@ int message_filter(struct transport *tp, const char *username,
           if (zlib_on) {
               len += snprintf(buf + len, 8192-len, "Compress: zlib\r\n");
           }
-          if ((m->msg_len > SPAMC_MAX_MESSAGE_LEN) || ((len + 27) >= (bufsiz - len))) {
+          if ((m->msg_len > SPAMC_MAX_MESSAGE_LEN) || (len >= bufsiz) || ((len + 27) >= (bufsiz - len))) {
               _use_msg_for_out(m);
               if (zlib_on) {
                   _free_zlib_buffer(&zlib_buf, &zlib_bufsiz);
