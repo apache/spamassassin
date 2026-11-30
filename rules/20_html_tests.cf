@@ -212,7 +212,7 @@ body __HTML_LENGTH_1024_1536	eval:html_range('length', '1024', '1536')
 body __HTML_LENGTH_1536_2048	eval:html_range('length', '1536', '2048')
 
 body __HTML_LENGTH_512		eval:html_eval('length', '< 512')
-body __COMMENT_EXISTS		eval:html_text_match('comment', '<!.*?>')
+body __COMMENT_EXISTS		eval:html_text_match('comment', '<![^\n>]*+(?:>|(*SKIP)(*FAIL))')
 
 body __HTML_LENGTH_384		eval:html_eval('length', '< 384')
 body __TAG_EXISTS_CENTER	eval:html_tag_exists('center')
