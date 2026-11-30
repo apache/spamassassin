@@ -2615,7 +2615,12 @@ our $header_address_re = qr/^
     # ... allow whitespace in localpart
     < \s*+ ( [^>\@]*+ \S+ | (?: [^>\@\s]++ | \s++ (?=[^>\@\s]) )++ | ) \s* >
     # some output duplicate enclosures..
-    (?: \s* < \s*+ (?: (?: " (?:[^"\\]++|\\.)*+ " )? \S+ | ) \s* > )*
+    # (a "<" right after "\S>" can only reach ends tried already from
+    # earlier in the run, except through a quoted string with white space)
+    (?: \s* < \s*+ (?:
+      (?: (?<!\S><) | (?! " (?:[^"\\\s]++|\\\S)*+ " ) ) " (?:[^"\\]++|\\.)*+ " \S+ |
+      (?<!\S><) (?: \S+ | )
+    ) \s* > )*
   |
     # or standalone email or phrase
     (?:
