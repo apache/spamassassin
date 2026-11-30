@@ -375,17 +375,26 @@ sub _get_pdf_details {
     }
 
     # XXX some pdf have uris but are stored inside binary data
-    if (keys %uris < 20 && $line =~ /(?:\/S\s{0,2}\/URI\s{0,2}|^\s*)\/URI\s{0,2}( \( .*? (?<!\\) \) | < [^>]* > )|\((https?:\/\/.{8,256})\)>>/x) {
+    my ($v1, $v2);
+    if (keys %uris < 20) {
+      # whichever comes first: a /URI value or a (http...)>> link
+      my ($at, $v) = _find_value($line, qr/(?:\/S\s{0,2}\/URI\s{0,2}|^\s*)\/URI/);
+      if ($line =~ /\((https?:\/\/.{8,256})\)>>/ && (!defined $at || $-[0] < $at)) {
+        $v2 = $1;
+      } else {
+        $v1 = $v;
+      }
+    }
+    if (defined $v1 || defined $v2) {
       my $location;
-      if (defined $1 and (index($1, '.') > 0)) {
-        $location = _parse_string($1);
+      if (defined $v1 and (index($v1, '.') > 0)) {
+        $location = _parse_string($v1);
       }
       if (not defined($location) or index($location, '.') <= 0) {
-	if(defined $2) {
-          $location = _parse_string($2);
-        } elsif(defined $1) {
-          $location = $1;
-          local $1;
+	if(defined $v2) {
+          $location = _parse_string($v2);
+        } elsif(defined $v1) {
+          $location = $v1;
           $location =~ s/\\([0-3]?[0-7]{1,2})/chr(oct($1))/ge;
           $location = _parse_string($location);
         } else {
@@ -412,14 +421,14 @@ sub _get_pdf_details {
     # <</CreationDate(D:20070226165054-06'00')/Creator( Adobe Photoshop CS2 Windows)/Producer(Adobe Photoshop for Windows -- Image Conversion Plug-in)/ModDate(D:20070226165100-06'00')>>
     # Or hex values
     # /Creator<FEFF005700720069007400650072>
-    if ($line =~ /\/Author\s{0,2}( \( .*? (?<!\\) \) | < [^>]* > )/x) {
-      my $author = _parse_string($1);
+    if (defined(my $v = (_find_value($line, qr/\/Author/))[1])) {
+      my $author = _parse_string($v);
       dbg("pdfinfo: found property Author=$author");
       $pms->{pdfinfo}->{details}->{author}->{$author} = 1;
       _set_tag($pms, 'PDFAUTHOR', $author);
     }
-    if ($line =~ /\/Creator\s{0,2}( \( .*? (?<!\\) \) | < [^>]* > )/x) {
-      my $creator = _parse_string($1);
+    if (defined(my $v = (_find_value($line, qr/\/Creator/))[1])) {
+      my $creator = _parse_string($v);
       dbg("pdfinfo: found property Creator=$creator");
       $pms->{pdfinfo}->{details}->{creator}->{$creator} = 1;
       _set_tag($pms, 'PDFCREATOR', $creator);
@@ -434,14 +443,14 @@ sub _get_pdf_details {
       dbg("pdfinfo: found property Modified=$modified");
       $pms->{pdfinfo}->{details}->{modified}->{$modified} = 1;
     }
-    if ($line =~ /\/Producer\s{0,2}( \( .*? (?<!\\) \) | < [^>]* > )/x) {
-      my $producer = _parse_string($1);
+    if (defined(my $v = (_find_value($line, qr/\/Producer/))[1])) {
+      my $producer = _parse_string($v);
       dbg("pdfinfo: found property Producer=$producer");
       $pms->{pdfinfo}->{details}->{producer}->{$producer} = 1;
       _set_tag($pms, 'PDFPRODUCER', $producer);
     }
-    if ($line =~ /\/Title\s{0,2}( \( .*? (?<!\\) \) | < [^>]* > )/x) {
-      my $title = _parse_string($1);
+    if (defined(my $v = (_find_value($line, qr/\/Title/))[1])) {
+      my $title = _parse_string($v);
       dbg("pdfinfo: found property Title=$title");
       $pms->{pdfinfo}->{details}->{title}->{$title} = 1;
       _set_tag($pms, 'PDFTITLE', $title);
@@ -477,6 +486,28 @@ sub _get_pdf_details {
     $pms->{pdfinfo}->{fuzzy_md5}->{$tags_md5} = 1;
     _set_tag($pms, 'PDFMD5FUZZY2', $tags_md5);
   }
+}
+
+# Finds what /$prefix\s{0,2}( \( .*? (?<!\\) \) | < [^>]* > )/x finds as $1
+# in $line, in linear time. Also returns where that value starts. Of the
+# starts of each form only the first can match: a ")" not after "\" that
+# follows a later "(" also follows the first one. The same holds for ">"
+# after "<".
+sub _find_value {
+  my ($line, $prefix) = @_;
+  my ($at, $value);
+  if ($line =~ /$prefix\s{0,2}\(/g) {
+    my $start = pos($line) - 1;
+    ($at, $value) = ($start, substr($line, $start, pos($line) - $start))
+      if $line =~ /\G.*?(?<!\\)\)/g;
+  }
+  pos($line) = undef;
+  if ($line =~ /$prefix\s{0,2}</g) {
+    my $start = pos($line) - 1;
+    ($at, $value) = ($start, substr($line, $start, pos($line) - $start))
+      if (!defined $at || $start < $at) && $line =~ /\G[^>]*>/g;
+  }
+  return ($at, $value);
 }
 
 sub _parse_string {
