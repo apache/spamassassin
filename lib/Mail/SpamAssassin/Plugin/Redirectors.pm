@@ -2258,7 +2258,15 @@ sub _do_http {
       my $host = $uri->host;
       my $custom_ua = defined $host ? $conf->{url_redirector_custom_ua}->{$host} : undef;
       $ua->agent(defined $custom_ua ? $custom_ua : $conf->{url_redirector_user_agent});
-      my $response = $ua->$method($redir_url);
+      # LWP's timeout is per read: bound the whole request as the POD says
+      my $response;
+      my $timer = Mail::SpamAssassin::Timeout->new(
+                    { secs => $conf->{url_redirector_timeout} });
+      $timer->run_and_catch(sub { $response = $ua->$method($redir_url) });
+      if ($timer->timed_out()) {
+        dbg("Request for $redir_url timed out after $conf->{url_redirector_timeout} s");
+        return;
+      }
       return if not defined $response;
 
       my $http_equiv = 0;
