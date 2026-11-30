@@ -199,7 +199,7 @@ sub check_post_learn {
   #rewrite the url
   while (my($uri, $info) = each %{$uris}) { 
       if(defined ($info->{types}->{a})){
-	  $$pristine_body=~s/$uri/$pms->{PHISHTAG}->{uri}/mg;
+	  $$pristine_body=~s/\Q$uri\E/$pms->{PHISHTAG}->{uri}/mg;
       }
   }
   dbg("PRISTINE>>\n".$$pristine_body);
