@@ -129,7 +129,8 @@ BEGIN {
       $peer_addr or return;
       my $peer_hostname;
       if ($sock->UNIVERSAL::can('peerhostname')) {
-        $peer_hostname = $sock->peerhostname;  # provided by IO::Socket::IP
+        # provided by IO::Socket::IP, which dies when the lookup fails
+        $peer_hostname = eval { $sock->peerhostname };
       } else {
         my($err, $host) = Socket::getnameinfo($sock->peername,
                                               &NI_NAMEREQD, &NIx_NOSERV);
@@ -1710,6 +1711,18 @@ sub accept_a_conn {
     info("spamd: got connection over %s", $socket_info->{path});
   }
   else {
+    # test --allowed-ips before peer_info_from_socket looks up the host
+    # name, which can take as long as the resolver's timeout
+    my $addr = $client->peerhost;
+    $addr or die 'failed to obtain port and ip from socket';
+    if (!ip_is_allowed($addr)) {
+      warn(sprintf("spamd: unauthorized connection from [%s]:%s to port %d, fd %d",
+                   $addr, $client->peerport, $client->sockport,
+                   $socket_info->{fd}));
+      $client->close;
+      return 0;
+    }
+
     ($remote_port, $remote_hostaddr, $remote_hostname, $local_port) =
       peer_info_from_socket($client);
     $remote_hostaddr or die 'failed to obtain port and ip from socket';
@@ -1717,11 +1730,6 @@ sub accept_a_conn {
     my $peer = sprintf("%s [%s]:%s to port %d, fd %d",
                        $remote_hostname, $remote_hostaddr, $remote_port,
                        $local_port, $socket_info->{fd});
-    if (!ip_is_allowed($remote_hostaddr)) {
-      warn("spamd: unauthorized connection from $peer");
-      $client->close;
-      return 0;
-    }
 
     my $ssl_info = '';
     if ($client->isa('IO::Socket::SSL')) {
