@@ -326,10 +326,6 @@ sub send_response {
       $msg_resp =~ s/(\015?\012\015?\012).*$/$1/s;
     }
 
-    open my $dfh, '>', '/tmp/sadebug' or die $!;  # XXX: devel debug
-    print $dfh $msg_resp;
-    close $dfh or die $!;
-
     # Spamc protocol 1.3 means multi hdrs are OK
     $self->send_buffer($self->spamhdr)
       if $self->{client_version} >= 1.3;
