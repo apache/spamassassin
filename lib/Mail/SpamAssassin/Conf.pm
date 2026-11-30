@@ -5817,7 +5817,7 @@ sub clone {
   }
 
   # two-level hashes
-  foreach my $key (qw(uri_host_lists askdns)) {
+  foreach my $key (qw(uri_host_lists askdns uri_detail)) {
     my $v = $source->{$key};
     my $dest_key_ref = $dest->{$key} = {};  # must start from scratch!
     while(my($k2,$v2) = each %{$v}) {
