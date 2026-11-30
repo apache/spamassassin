@@ -639,7 +639,8 @@ sub html_uri {
   {
       my $uri = $attr->{content};
       $uri =~ s/^.*\burl\s*=\s*//i;
-      $uri =~ s/\s*;.*//i;
+      # where a start fails, so does every later start in the same blank run
+      $uri =~ s/\s*+(?:;.*|(*SKIP)(*FAIL))//i;
       $self->push_uri($tag, $uri);
   }
 }
