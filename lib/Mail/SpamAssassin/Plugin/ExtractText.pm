@@ -946,7 +946,8 @@ sub _extract {
     push @{$coll->{flags}}, 'NoText';
     push @{$coll->{text}}, 'NoText';
   } else {
-    if ($text =~ /<a\s(?:[^>]*\s)?href="([^">]*)"/) {
+    # where a start fails, so does every later start before the next ">"
+    if ($text =~ /<a\s(?:(?:[^>]*\s)?href="([^">]*)"|[^>]*+(*SKIP)(*FAIL))/) {
       push @{$coll->{flags}}, 'ActionURI';
       dbg("extracttext: ActionURI: $1");
       push @{$coll->{text}}, $text;
