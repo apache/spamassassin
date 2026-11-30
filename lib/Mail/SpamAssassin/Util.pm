@@ -2711,7 +2711,8 @@ sub _parse_header_addresses {
     # Check relaxed <> capture
     if (defined $2) {
       # Remove comments (no nested support here)
-      $address =~ s/\((?:|(?:[^()\\]++|\\.)*+)\)//gs;
+      # a later start inside a failed run fails the same way
+      $address =~ s/\((?:[^()\\]++|\\.)*+(?:\)|(*SKIP)(*FAIL))//gs;
       # Validate as somewhat email looking
       if ($address !~ /^$header_address_mailre$/) {
         $invalid = 1;
@@ -2737,7 +2738,8 @@ sub _parse_header_addresses {
           $newphrase .= $qs;
         } else {
           # Remove comments (no nested support here)
-          $nqs =~ s/\((?:|(?:[^()\\]++|\\.)*+)\)//gs;
+          # a later start inside a failed run fails the same way
+          $nqs =~ s/\((?:[^()\\]++|\\.)*+(?:\)|(*SKIP)(*FAIL))//gs;
           $newphrase .= $nqs;
         }
       }
