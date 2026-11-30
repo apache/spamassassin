@@ -148,7 +148,8 @@ sub check_for_faraway_charset_in_headers {
   for my $h (qw(From Subject)) {
     my @hdrs = $pms->get("$h:raw");
     foreach my $hdr (@hdrs) {
-      while ($hdr =~ /=\?(.+?)\?.\?.*?\?=/g) {
+      # skip the rest of a line where no later start can match
+      while ($hdr =~ /=\?(?:(.+?)\?.\?(?:.*?\?=|.*(*SKIP)(*FAIL))|.*(*SKIP)(*FAIL))/g) {
         Mail::SpamAssassin::Locales::is_charset_ok_for_locales($1, @locales)
           or return 1;
       }
