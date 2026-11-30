@@ -1044,7 +1044,6 @@ sub check_outlook_message_id {
   return 0 if (abs($diff) < $fudge);
 
   $_ = $pms->get('Received');
-  /(\s.?\d+ \S\S\S \d+ \d+:\d+:\d+ \S+).*?$/;
   $_ = parse_rfc822_date($_) || 0;
   $expected = int(($_ * $x) + $y);
   $diff = $timetoken - $expected;
