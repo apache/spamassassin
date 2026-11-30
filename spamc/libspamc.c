@@ -1330,8 +1330,8 @@ _append_original_body (struct message *m, int flags)
     }
 
     if (bodystart == NULL) {
-        libspamc_log(flags, LOG_ERR, "failed to find end-of-headers");
-        return EX_SOFTWARE;
+        /* no blank line: the message is all header, there is no body */
+        return EX_OK;
     }
 
     bodylen = cpend - bodystart;
