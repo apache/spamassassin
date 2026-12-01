@@ -1056,7 +1056,10 @@ sub check_outlook_message_id {
 
 =item check_messageid_not_usable
 
-Check for invalid Message-ID header
+Check for invalid Message-ID header.
+
+Deprecated: no shipped rule calls it. The meta rule __UNUSABLE_MSGID in
+20_ratware.cf covers the same cases with header rules.
 
 =back
 
@@ -1068,7 +1071,7 @@ sub check_messageid_not_usable {
 
   # Lyris eats message-ids.  also some ezmlm, I think :(
   $_ = $pms->get("List-Unsubscribe");
-  return 1 if (/<mailto:(?:leave-\S+|\S+-unsubscribe)\@\S+>$/i);
+  return 1 if (/<mailto:(?:leave-\S[^\s\@]*\@|(?>\S+?-unsubscribe\@))\S+>$/i);
 
   # ezmlm again
   if($self->gated_through_received_hdr_remover($pms)) { return 1; }
