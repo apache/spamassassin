@@ -61,8 +61,6 @@ sub new_checker {
 	$main->{conf}->{auto_welcomelist_db_modules}."\n";
   }
 
-  my $umask = umask ~ (oct($main->{conf}->{auto_welcomelist_file_mode}));
-
   # if undef then don't worry -- empty hash!
   if (defined($main->{conf}->{auto_welcomelist_path})) {
     my $path = $main->sed_path($main->{conf}->{auto_welcomelist_path});
@@ -85,10 +83,17 @@ sub new_checker {
     ($self->{is_locked} && $dbm_module eq 'DB_File') and
             Mail::SpamAssassin::Util::avoid_db_file_locking_bug($path);
 
-    if (! tie %{ $self->{accum} }, $dbm_module, $path, $mod2,
-            oct($main->{conf}->{auto_welcomelist_file_mode}) & 0666)
+    # the umask only for the tie, restored even if the tie dies
+    my $umask = umask ~ (oct($main->{conf}->{auto_welcomelist_file_mode}));
+    my $tied = eval {
+      tie %{ $self->{accum} }, $dbm_module, $path, $mod2,
+            oct($main->{conf}->{auto_welcomelist_file_mode}) & 0666;
+    };
+    umask $umask;
+    if (!$tied)
     {
-      my $err = $!;   # might get overwritten later
+      my $err = $@ ne '' ? $@ : $!;   # might get overwritten later
+      chomp $err;
       if ($self->{is_locked}) {
         $self->{main}->{locker}->safe_unlock($self->{locked_file});
         $self->{is_locked} = 0;
@@ -96,7 +101,6 @@ sub new_checker {
       die "auto-welcomelist: cannot open auto_welcomelist_path $path: $err\n";
     }
   }
-  umask $umask;
 
   bless ($self, $class);
   return $self;
