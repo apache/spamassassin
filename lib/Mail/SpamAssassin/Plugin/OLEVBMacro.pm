@@ -81,6 +81,7 @@ use strict;
 use warnings;
 
 use Mail::SpamAssassin::Plugin;
+use Mail::SpamAssassin::Constants qw(MAX_ZIP_HEADERS);
 use Mail::SpamAssassin::Util qw(compile_regexp);
 use Mail::SpamAssassin::Util::Zip;
 
@@ -782,7 +783,7 @@ sub _zip_member_contents {
 sub _open_zip_handle {
   my ($data) = @_;
 
-  my $zip = Mail::SpamAssassin::Util::Zip::open_zip(\$data);
+  my $zip = Mail::SpamAssassin::Util::Zip::open_zip(\$data, MAX_ZIP_HEADERS);
   # as we cannot read it its not a zip (or too big/corrupted)
   # so skip processing.
   dbg("cannot read zipfile") unless defined $zip;
