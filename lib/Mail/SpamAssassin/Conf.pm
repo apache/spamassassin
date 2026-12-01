@@ -4432,6 +4432,11 @@ value may be null.
 
 =back
 
+_TABLE_ is replaced by the table name in the query text.  _USERNAME_,
+_MAILBOX_ and _DOMAIN_ are passed to the database as bound parameters.
+With PostgreSQL through ODBC, the CONCAT example below works with
+C<UseServerSidePrepare=0> in the DSN.
+
 The query must be one continuous line in order to parse correctly.
 
 A setting in a later row overrides the same setting in an earlier row, so the

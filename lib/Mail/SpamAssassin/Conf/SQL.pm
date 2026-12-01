@@ -135,28 +135,33 @@ sub load_with_dbi {
 
    if ($dbh) {
      my $sql;
+     my @bind;
      if (defined($custom_query)) {
        $sql = $custom_query;
        my ($mailbox, $domain) = split('@', $username, 2);
 
        my %placeholders = (
-         USERNAME => $dbh->quote($username),
+         USERNAME => $username,
          TABLE    => $f_table,
-         MAILBOX  => $dbh->quote($mailbox),
-         DOMAIN   => $dbh->quote($domain),
+         MAILBOX  => $mailbox,
+         DOMAIN   => $domain,
        );
-       $sql =~ s/_(USERNAME|TABLE|MAILBOX|DOMAIN)_/$placeholders{$1}/g;
+       # values from the user name are bound as parameters, not put in the SQL
+       $sql =~ s{_(USERNAME|TABLE|MAILBOX|DOMAIN)_}
+         {$1 eq 'TABLE' ? $placeholders{$1} : do { push(@bind, $placeholders{$1}); '?' }}ge;
      }
      else {
        # @GLOBAL rows first, so user settings win whatever the collation
        $sql = "select $f_preference, $f_value  from $f_table where ". 
-        "$f_username = ".$dbh->quote($username).
+        "$f_username = ?".
         " or $f_username = '\@GLOBAL'".
         " order by case when $f_username = '\@GLOBAL' then 0 else 1 end";
+       @bind = ($username);
      }
      dbg("config: Conf::SQL: executing SQL: $sql");
      my $sth = $dbh->prepare($sql);
      if ($sth) {
+       $sth->bind_param($_ + 1, $bind[$_], DBI::SQL_VARCHAR()) for 0 .. $#bind;
        my $rv  = $sth->execute();
        if ($rv) {
 	 dbg("config: retrieving prefs for $username from SQL server");
