@@ -510,7 +510,11 @@ sub is_valid_utf_8 {
   #   [\x00-\x7F] | [\xC0-\xDF][\x80-\xBF] |
   #   [\xE0-\xEF][\x80-\xBF]{2} | [\xF0-\xF4][\x80-\xBF]{3}
   #
-  $_[0] =~ /^ (?: [\x00-\x7F] |
+  # one run or sequence per match: a single match over the whole string
+  # keeps backtracking state for every character
+  my $s = $_[0];
+  pos($s) = 0;
+  1 while $s =~ /\G (?: [\x00-\x7F]+ |
                   [\xC2-\xDF] [\x80-\xBF] |
                   \xE0 [\xA0-\xBF] [\x80-\xBF] |
                   [\xE1-\xEC] [\x80-\xBF]{2} |
@@ -518,7 +522,8 @@ sub is_valid_utf_8 {
                   [\xEE-\xEF] [\x80-\xBF]{2} |
                   \xF0 [\x90-\xBF] [\x80-\xBF]{2} |
                   [\xF1-\xF3] [\x80-\xBF]{3} |
-                  \xF4 [\x80-\x8F] [\x80-\xBF]{2} )* \z/xs ? 1 : 0;
+                  \xF4 [\x80-\x8F] [\x80-\xBF]{2} )/xgc;
+  return ((pos($s) // 0) == length($s)) ? 1 : 0;
 }
 
 =item C<idn_to_ascii($domain)>
