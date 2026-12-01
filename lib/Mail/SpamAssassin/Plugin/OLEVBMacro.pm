@@ -865,8 +865,10 @@ sub _check_macrotype_doc {
     my @relations = split(/Relationship\s/, $data);
     $is_doc = 1 if @relations;
     foreach my $rl (@relations) {
-      if ($rl =~ /Target=\"([^"]*)\".*?TargetMode=\"External\"/is) {
-        my $uri = $1;
+      # as /Target=\"([^"]*)\".*?TargetMode=\"External\"/is, in linear time:
+      # only the first Target can be followed by TargetMode="External"
+      my $uri = $rl =~ /Target=\"([^"]*)\"/gi ? $1 : undef;
+      if (defined $uri && $rl =~ /TargetMode=\"External\"/gi) {
         dbg("Found target uri: $uri");
         if ($uri =~ /(?:$mhtml_marker1|$mhtml_marker2)/i) {
           if (keys %{$pms->{olemacro_mhtml_uri}} < 5) {
