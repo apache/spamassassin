@@ -623,6 +623,15 @@ sub _parse_trusted_aar_from_headers {
   my $trusted = $pms->{conf}->{arc_trusted_sealers};
   return if !$trusted || !%$trusted;
 
+  # the same guard as before verifying: every AAR is parsed below
+  my $str = $pms->{msg}->get_pristine_header();
+  $str =~ s/\012/\015\012/gs  if $pms->{msg}->{line_ending} ne "\015\012";
+  if (!_header_whitespace_ok(\$str)) {
+    dbg("arc: header field name or ARC field with a run of more ".
+        "than 100 whitespace characters, not parsing AARs");
+    return;
+  }
+
   # Collect ARC-Seal domains by instance index, from the i= and d= tags of
   # each seal's tag list; an instance with more than one seal gets none
   my %seal_domain;
