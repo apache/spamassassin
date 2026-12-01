@@ -459,9 +459,14 @@ sub _check_dmarc {
   if (defined $pms->{dmarc_result} && $pms->{conf}->{dmarc_save_reports}) {
     my $rua = eval { $result->published()->rua(); };
     if (defined $rua && index($rua, 'mailto:') >= 0) {
-      eval { $dmarc->save_aggregate(); };
-      if ($@) {
-        info("report could not be saved: $@");
+      # checking the rua addresses makes DNS queries: within dmarc_timeout too
+      my $save_timer = Mail::SpamAssassin::Timeout->new(
+                    { secs => $timeout, deadline => $pms->{master_deadline} });
+      my $save_err = $save_timer->run_and_catch(sub { $dmarc->save_aggregate(); });
+      if ($save_timer->timed_out()) {
+        info("report could not be saved: timed out after $timeout s");
+      } elsif (defined $save_err) {
+        info("report could not be saved: $save_err");
       } else {
         dbg("report will be sent to $rua");
       }
