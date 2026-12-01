@@ -26,6 +26,7 @@ use Mail::SpamAssassin;
 use Mail::SpamAssassin::Locker;
 use Mail::SpamAssassin::Util;
 use Mail::SpamAssassin::Logger;
+use Mail::SpamAssassin::Timeout;
 use File::Spec;
 use IO::File;
 use Fcntl qw(:DEFAULT :flock);
@@ -65,26 +66,25 @@ sub safe_lock {
 
   dbg("locker: safe_lock: created $lock_file");
 
-  my $unalarmed = 0;
-  my $oldalarm = 0;
-
   # use a SIGALRM-based timer -- more efficient than second-by-second
   # sleeps
   my $eval_stat;
   eval {
-    local $SIG{ALRM} = sub { die "alarm\n" };
     dbg("locker: safe_lock: trying to get lock on $path with $max_retries timeout");
 
-    # max_retries is basically seconds! so use it for the timeout
-    $oldalarm = alarm $max_retries;
+    # max_retries is basically seconds! so use it for the timeout;
+    # a Timeout also keeps the time limit of a timer this runs under
+    my $timer = Mail::SpamAssassin::Timeout->new({ secs => $max_retries });
 
     # HELLO!?! IO::File doesn't have a flock() method?!
-    if (!flock($fh, LOCK_EX)) {
-      warn "locker: safe_lock: cannot obtain a lock on log file: $!";
+    # (not the sub's last statement, or a timeout dies "in cleanup")
+    if (!$timer->run(sub { my $ok = flock($fh, LOCK_EX); $ok })) {
+      if ($timer->timed_out) {
+        dbg("locker: safe_lock: timed out after $max_retries seconds");
+      } else {
+        warn "locker: safe_lock: cannot obtain a lock on log file: $!";
+      }
     } else {
-      alarm $oldalarm;
-      $unalarmed = 1; # avoid calling alarm(0) twice
-
       dbg("locker: safe_lock: link to $lock_file: link ok");
       $is_locked = 1;
 
@@ -102,14 +102,8 @@ sub safe_lock {
     $eval_stat = $@ ne '' ? $@ : "errno=$!";  chomp $eval_stat;
   };
 
-  $unalarmed or alarm $oldalarm; # if we die'd above, need to reset here
-
   if (defined $eval_stat) {
-    if ($eval_stat =~ /alarm/) {
-      dbg("locker: safe_lock: timed out after $max_retries seconds");
-    } else {
-      die "locker: safe_lock: $eval_stat\n";
-    }
+    die "locker: safe_lock: $eval_stat\n";
   }
 
   return $is_locked;
