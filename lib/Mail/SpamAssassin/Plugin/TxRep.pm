@@ -1447,7 +1447,7 @@ sub check_senders_reputation {
                 # when only scanned (count=1), go ahead with normal rep scan
                 if ($self->count() > 1) {
                     $self->{last_pms} = $pms;                   # cache the pmstatus
-                    $self->forget_message($pms->{msg},$msg_id); # sub reentrance OK
+                    $self->forget_message({msg => $pms->{msg}, id => $msg_id}); # sub reentrance OK
                 }
             } elsif ($self->{forgetting}) {
                 $msgscore = $msg_rep;   # forget the old stored score instead of the one got now
@@ -2050,12 +2050,40 @@ sub learner_new {
 
 
 ######################################################### plugin hook #####
+sub check_start {
+###########################################################################
+  my ($self) = @_;
+
+  # a skipped learn or a check that died must not carry over to this message
+  $self->{last_pms} = $self->{autolearn} = undef;
+  $self->{learning} = $self->{forgetting} = undef;
+  $self->finish();
+  return 1;
+}
+
+
+######################################################### plugin hook #####
 sub autolearn {
 ###########################################################################
   my ($self, $params) = @_;
 
   $self->{last_pms} = $params->{permsgstatus};
   return $self->{autolearn} = 1;
+}
+
+
+###########################################################################
+sub _learn_pms {
+###########################################################################
+  my ($self, $msg) = @_;
+
+  # the scan from the autolearn hook, only for the message it checked
+  my $pms = $self->{last_pms};
+  if (!$pms || !$pms->{msg} || $pms->{msg} != $msg) {
+    $self->{last_pms} = $self->{autolearn} = undef;
+    $pms = Mail::SpamAssassin::PerMsgStatus->new($self->{main}, $msg);
+  }
+  return $pms;
 }
 
 
@@ -2066,7 +2094,7 @@ sub learn_message {
   return 0 unless (defined $params->{isspam});
 
   dbg("TxRep: learning a message");
-  my $pms = ($self->{last_pms})? $self->{last_pms} : Mail::SpamAssassin::PerMsgStatus->new($self->{main}, $params->{msg});
+  my $pms = $self->_learn_pms($params->{msg});
   if (!defined $pms->{relays_internal} && !defined $pms->{relays_external}) {
     $pms->extract_message_metadata();
   }
@@ -2086,7 +2114,7 @@ sub forget_message {
 ###########################################################################
   my ($self, $params) = @_;
   return 0 unless ($self->{conf}->{use_txrep});
-  my $pms = ($self->{last_pms})? $self->{last_pms} : Mail::SpamAssassin::PerMsgStatus->new($self->{main}, $params->{msg});
+  my $pms = $self->_learn_pms($params->{msg});
 
   dbg("TxRep: forgetting a message");
   $self->{forgetting} = 1;
