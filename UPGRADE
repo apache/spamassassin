@@ -248,6 +248,25 @@ Note for Users Upgrading to SpamAssassin 4.0.3
   shipped rule calls it. The meta rule __UNUSABLE_MSGID in 20_ratware.cf
   covers the same cases with header rules.
 
+- The key that signs sa-update rule updates has new SHA-256
+  self-signatures. Sequoia-based OpenPGP tools reject its old SHA-1
+  ones. The key and its fingerprints are unchanged. sa-update imports
+  the key file shipped with SpamAssassin only when it creates its
+  keyring, so an existing keyring keeps the old copy, which works with
+  GnuPG. If gpg on your system is Sequoia's (gpg-sq), or you worked
+  around failing updates with --nogpg or a Sequoia policy that allows
+  SHA-1, import the updated key once, then remove the workaround:
+
+    sa-update --import DIR/sa-update-pubkey.txt
+
+  DIR is the directory where SpamAssassin installed sa-update-pubkey.txt,
+  usually /usr/share/spamassassin or /usr/local/share/spamassassin. Add
+  the --gpghomedir option your regular sa-update runs use, if any.
+
+  Debian's spamassassin package already imports its own copy of the key,
+  /usr/share/spamassassin/GPG.KEY, at every install and upgrade. Once
+  that copy is updated, Debian systems need no manual import.
+
 Note for Users Upgrading to SpamAssassin 4.0.2
 ----------------------------------------------
 
