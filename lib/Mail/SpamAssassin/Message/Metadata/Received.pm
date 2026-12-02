@@ -154,6 +154,9 @@ sub parse_received_headers {
 
     # undefined or 0 means there's no result, so goto the next header
     unless ($relay) {
+      # unless an envelope address hid the rest of the line: the lines
+      # below can't then be told apart from text an attacker wrote
+      last if $self->{rcvd_addr_uncertain};
       $self->{last_trusted_relay_index}++ if $in_trusted;
       $self->{last_internal_relay_index}++ if $in_internal;
       next;
@@ -327,6 +330,24 @@ sub parse_received_line {
 
   # get rid of invalid semicolon at the end of the header
   1 while s/\s?;$//;
+
+  # an envelope address may be an attacker's text: make each one a single
+  # token that the patterns below can't take for the server's own words.
+  # Servers read backslashes, comments and domain literals in an address
+  # in different ways. After one of those, or a quote that doesn't start a
+  # plain quoted string, the token runs to the end of the field.
+  my $uncertain = 0;
+  s{(?|(<)((?:[^<>"\\()\[\]]|"[^"\\<>()\[\];]*")*)((?:["\\()\[\]].*)?)
+      |((?i:\bfor\ |\benvelope-(?:from|sender)[\ =]|\breturn-path:?\ ?))(?=[^\s<])
+        ((?:[^\s<>"\\()\[\];,]|"[^"\\<>()\[\];]*")*)((?:["\\(\[\]].*)?)
+      |()("(?:[^"\\]|\\.)*")(?=[.@])())}{
+    my ($pre, $addr) = ($1, $2.$3);
+    $uncertain = 1 if length $3;
+    $addr =~ tr/\x00-\x20()<>[];,:\\\x7f/!/;
+    $pre.$addr;
+  }gex;
+  # the caller stops at a line it can't use after such a token
+  $self->{rcvd_addr_uncertain} = $uncertain;
 
   my $ip = '';
   my $helo = '';
@@ -553,7 +574,7 @@ sub parse_received_line {
       }
     }
 
-    elsif (/Exim/) {
+    elsif (/[( ]Exim/) {
       # one of the HUGE number of Exim formats :(
       # This must be scriptable.  (update: it is. cf bug 3950, 3582)
       # mss 2004-09-27: See <http://www.exim.org/exim-html-4.40/doc/html/spec_14.html#IX1315>

@@ -13,7 +13,7 @@ use SATest; sa_t_init("trust_path");
 
 use Test::More;
 plan skip_all => "Long running tests disabled" unless conf_bool('run_long_tests');
-plan tests => 96;
+plan tests => 99;
 
 use IO::File;
 use strict;
@@ -613,6 +613,27 @@ q{
 
 Trusted:
 Untrusted: [ ip=DEAD:BEEF:0000:0102:0304:0506:0708:0a0b rdns=sender.net helo=sender.net by=receiver.net ident= envfrom= intl=0 id=A96E18BD97 auth= msa=0 ]
+
+},
+
+# ---------------------------------------------------------------------------
+
+# an envelope address hides the rest of its line: the lines below are not used - #33
+q{
+
+  trusted_networks 192.0.2.25
+  Received: from 198.51.100.7 (HELO client) (envelope-from a(x)@example.net)
+        by receiver.net (quarkmail-1.2.1) with ESMTP id S1 for user@receiver.net;
+        10 Nov 2005 00:00:33 -0000
+  Received: from localhost ([127.0.0.1]) by receiver.net (Postfix)
+        with ESMTP id L1; 10 Nov 2005 00:00:33 -0000
+  Received: from relay.example.com (relay.example.com [203.0.113.25])
+        by sender.net with ESMTP id F1; 10 Nov 2005 00:00:33 -0000
+
+} => q{
+
+Trusted:
+Untrusted:
 
 },
 

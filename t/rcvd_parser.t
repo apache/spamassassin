@@ -2,7 +2,7 @@
 
 use lib '.'; use lib 't';
 use SATest; sa_t_init("rcvd_parser");
-use Test::More tests => 151;
+use Test::More tests => 161;
 use strict;
 
 # format is:
@@ -476,6 +476,38 @@ my %data = (
 
   'from 192-0-2-1.isp.example ([192.0.2.1]:43502 helo=ehlo.thunderbird.net) by mail.customer.example with essmtpa  (TLS1.3) tls TLS_AES_128_GCM_SHA256 (Exim 4.99.1) (envelope-from <customer@customer.example>) id 1vfyfh-000000085oY-23Kr for mailbox@external.example; Wed, 14 Jan 2026 11:04:20 +0000' =>
   '[ ip=192.0.2.1 rdns=192-0-2-1.isp.example helo=ehlo.thunderbird.net by=mail.customer.example ident= envfrom=customer@customer.example intl=0 id=1vfyfh-000000085oY-23Kr auth=esmtpsa msa=0 ]',
+
+  # text in an envelope address may be an attacker's, not the server's
+  'from mail.example.net (mail.example.net [198.51.100.7]) by mx.example.org (Postfix) with ESMTP id CCE812A20EFF for <"user+ with ESMTPA x"@example.org>; Tue, 1 Dec 2026 10:03:54 +0000' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=mail.example.net by=mx.example.org ident= envfrom= intl=0 id=CCE812A20EFF auth= msa=0 ]',
+
+  'from mail.example.net (mail.example.net [198.51.100.7]) by mx.example.org (Postfix) with ESMTP id CCE812A20EFF for <"user+ with local for x"@example.org>; Tue, 1 Dec 2026 10:03:54 +0000' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=mail.example.net by=mx.example.org ident= envfrom= intl=0 id=CCE812A20EFF auth= msa=0 ]',
+
+  'from mail.example.net (mail.example.net [198.51.100.7]) by mx.example.org (Postfix) with ESMTP id CCE812A20EFF for <"user+ [10.0.0.1] Exim"@example.org>; Tue, 1 Dec 2026 10:03:54 +0000' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=mail.example.net by=mx.example.org ident= envfrom= intl=0 id=CCE812A20EFF auth= msa=0 ]',
+
+  'from mail.example.net ([198.51.100.7]) by mx.example.org with esmtp (Exim 4.98.2) (envelope-from <"a with ESSMTPA x"@example.net>) id 1xYEC2-0000000004X-2uNA for user@example.org; Tue, 1 Dec 2026 10:03:54 +0000' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=mail.example.net by=mx.example.org ident= envfrom="a!with!ESSMTPA!x"@example.net intl=0 id=1xYEC2-0000000004X-2uNA auth= msa=0 ]',
+
+  'from helo.example.net (host.example.net [198.51.100.7] (may be forged)) by mx.example.org (8.18.2/8.18.2) with ESMTP id 5B1ATG2h1776104 for <user+Exim@example.org>; Tue, 1 Dec 2026 10:03:54 +0000' =>
+  '[ ip=198.51.100.7 rdns=host.example.net helo=helo.example.net by=mx.example.org ident= envfrom= intl=0 id=5B1ATG2h1776104 auth= msa=0 ]',
+
+  # after a backslash, a comment or a quote that isn't plain, the rest of the field is taken as the address
+  'from mail.example.net ([198.51.100.7] helo=client.example.net) by mx.example.org with esmtp (Exim 4.98.2) (envelope-from <a\"x."y> with ESMTPA z"@example.net>) id 1xYaf0-0000000000S-3Hi2 for user@example.org; Wed, 02 Dec 2026 03:05:34 +0000' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=client.example.net by=mx.example.org ident= envfrom=a!"x."y!!with!ESMTPA!z"@example.net!!!id!1xYaf0-0000000000S-3Hi2!for!user@example.org!!Wed!!02!Dec!2026!03!05!34!+0000 intl=0 id= auth= msa=0 ]',
+
+  'from mail.example.net ([198.51.100.7] helo=client.example.net) by mx.example.org with esmtp (Exim 4.98.2) (envelope-from <a\"x."y> with local z"@example.net>) id 1xYaf3-00000000016-1Nqu for user@example.org; Wed, 02 Dec 2026 03:05:37 +0000' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=client.example.net by=mx.example.org ident= envfrom=a!"x."y!!with!local!z"@example.net!!!id!1xYaf3-00000000016-1Nqu!for!user@example.org!!Wed!!02!Dec!2026!03!05!37!+0000 intl=0 id= auth= msa=0 ]',
+
+  'from client.example.net (mail.example.net [198.51.100.7]) by mx.example.org (8.18.1/8.18.1/Debian-6) with ESMTP id 6B23VL73000047 for <user+a(x"y> with ESMTPA z)@example.org>; Wed, 2 Dec 2026 03:31:20 GMT' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=client.example.net by=mx.example.org ident= envfrom= intl=0 id=6B23VL73000047 auth= msa=0 ]',
+
+  'from client.example.net (mail.example.net [198.51.100.7]) by mx.example.org (8.18.1/8.18.1/Debian-6) with ESMTP id 6B23Pw7d000048 for <user+\"x."y> (x) [10.1.2.3] Exim z"@example.org>; Wed, 2 Dec 2026 03:25:59 GMT' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=client.example.net by=mx.example.org ident= envfrom= intl=0 id=6B23Pw7d000048 auth= msa=0 ]',
+
+  'from mail.example.net ([198.51.100.7]) by mx.example.org with esmtp (Exim 4.98.2) (envelope-from <a"x with ESMTPA y@example.net>) id 1xYEC2-0000000004Y-2uNA for user@example.org; Tue, 1 Dec 2026 10:03:54 +0000' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=mail.example.net by=mx.example.org ident= envfrom=a"x!with!ESMTPA!y@example.net!!!id!1xYEC2-0000000004Y-2uNA!for!user@example.org!!Tue!!1!Dec!2026!10!03!54!+0000 intl=0 id= auth= msa=0 ]',
 
 );
 
