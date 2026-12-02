@@ -323,6 +323,42 @@ Run "svn status" to ensure you're building/releasing from a pristine
 
 - test the files!  redo until they work!! ;)
 
+- Verify the signatures and checksums before uploading anything.
+  Use the project KEYS file (the one published on dist.apache.org,
+  not your local keyring) so you check exactly what users will check:
+
+    cd ~/public_html/devel
+    curl -O https://downloads.apache.org/spamassassin/KEYS
+
+  With gpg (uses a throw-away keyring, so your own is untouched):
+
+    export GNUPGHOME=$(mktemp -d)
+    gpg --import KEYS
+    for f in Mail-SpamAssassin-X.Y.Z.{tar.gz,tar.bz2,zip}; do
+      gpg --verify $f.asc $f
+    done
+    rm -rf $GNUPGHOME; unset GNUPGHOME
+
+  Each file must report "Good signature". A warning that the key is
+  not certified with a trusted signature is expected.
+
+  With sqv (Sequoia):
+
+    for f in Mail-SpamAssassin-X.Y.Z.{tar.gz,tar.bz2,zip}; do
+      sqv --keyring KEYS --signature-file $f.asc $f
+    done
+
+  sqv prints the signing key fingerprint and exits 0 on success;
+  any other exit status means the signature is bad.
+
+  Also check the hashes:
+
+    sha256sum -c Mail-SpamAssassin-X.Y.Z.*.sha256
+    sha512sum -c Mail-SpamAssassin-X.Y.Z.*.sha512
+
+  If the signing key is new, add it to KEYS on dist.apache.org
+  (release/spamassassin/KEYS) before publishing.
+
 - Write the release announcement mail!  This is a simple matter of copying
   the previous release's announcement, updating the version numbers and
   links, fixing the MD5 and SHA1 checksums in this mail, and summarising
