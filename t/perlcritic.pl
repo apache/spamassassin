@@ -20,7 +20,7 @@ plan skip_all => "PerlCritic test cannot run in Taint mode" if (${^TAINT});
 my $criticoptions = q{
   severity = 5
   verbose = 9
-  exclude = ValuesAndExpressions::ProhibitLeadingZeros InputOutput::ProhibitBarewordDirHandles InputOutput::ProhibitBarewordFileHandles InputOutput::ProhibitTwoArgOpen BuiltinFunctions::ProhibitStringyEval InputOutput::ProhibitInteractiveTest Bangs::ProhibitBitwiseOperators Bangs::ProhibitDebuggingModules Compatibility::ProhibitThreeArgumentOpen Lax::ProhibitStringyEval::ExceptForRequire Lax::ProhibitLeadingZeros::ExceptChmod ValuesAndExpressions::PreventSQLInjection ControlStructures::ProhibitReturnInDoBlock ValuesAndExpressions::ProhibitAccessOfPrivateData Policy::OTRS:: ProhibitPipeOpen ControlStructures::ProhibitBareBlockLoopControls
+  exclude = ValuesAndExpressions::ProhibitLeadingZeros InputOutput::ProhibitBarewordDirHandles InputOutput::ProhibitBarewordFileHandles InputOutput::ProhibitTwoArgOpen BuiltinFunctions::ProhibitStringyEval InputOutput::ProhibitInteractiveTest Bangs::ProhibitBitwiseOperators Bangs::ProhibitDebuggingModules Compatibility::ProhibitThreeArgumentOpen Lax::ProhibitStringyEval::ExceptForRequire Lax::ProhibitLeadingZeros::ExceptChmod ValuesAndExpressions::PreventSQLInjection ControlStructures::ProhibitReturnInDoBlock ValuesAndExpressions::ProhibitAccessOfPrivateData Policy::OTRS:: ProhibitPipeOpen
 
   [TestingAndDebugging::ProhibitNoStrict]
   allow = refs
@@ -33,6 +33,14 @@ $criticoptions .= q{
   [Perlsecret]
   allow_secrets = Venus Goatse
 } if (eval { require Perl::Critic::Policy::Perlsecret; 1} );
+
+# ProhibitBareBlockLoopControls releases before 0.05 flag next and last in labelled loops
+
+$criticoptions .= q{
+
+  [-ControlStructures::ProhibitBareBlockLoopControls]
+} if (eval { require Perl::Critic::Policy::ControlStructures::ProhibitBareBlockLoopControls; 1}
+      && !eval { Perl::Critic::Policy::ControlStructures::ProhibitBareBlockLoopControls->VERSION(0.05); 1 });
 
 open RC, ">../t/log/perlcritic.rc"  or die "cannot create t/log/perlcritic.rc";
 print RC $criticoptions or die "cannot write t/log/perlcritic.rc";
