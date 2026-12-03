@@ -136,7 +136,14 @@ Note for Users Upgrading to SpamAssassin 4.0.3
   rules can inspect them. Default is 0 (off) to match existing behaviour.
 
 - New Mail::SpamAssassin::Plugin::NeuralNetwork
-  This plugin checks messages using Fast Artificial Neural Network library.
+  This plugin classifies messages as spam or ham with a
+  neural network built on the Fast Artificial Neural Network library,
+  through the AI::FANN Perl module. Like Bayes, it learns from the
+  visible text of messages: it is trained with sa-learn, and optionally
+  by auto-learn (neuralnetwork_autolearn), and builds a vocabulary of
+  the words it sees. Prediction starts once at least
+  neuralnetwork_min_spam_count spam and neuralnetwork_min_ham_count ham
+  messages (100 each by default) have been learned.
 
 - Mail::SpamAssassin::Plugin::AskDNS now supports a "noskip" tflag.
   By default, any host or domain matching uridnsbl_skip_domains is
