@@ -1,4 +1,525 @@
 ------------------------------------------------------------------------
+r1941170 | gbechis | 2026-12-03 07:38:58 +0000 (Thu, 03 Dec 2026) | 2 
+lines
+ 
+ Add more info about NeuralNetwork plugin, it's now integrated in 
+sa-learn(1) and stable
+ 
+------------------------------------------------------------------------
+r1941142 | sidney | 2026-12-02 18:39:33 +0000 (Wed, 02 Dec 2026) | 1 line
+ 
+ Bug 8591 - refresh the sa-update key's self-signatures with SHA-256
+------------------------------------------------------------------------
+r1941138 | sidney | 2026-12-02 18:15:41 +0000 (Wed, 02 Dec 2026) | 1 line
+ 
+ Received: parse each envelope address in a Received field as one token
+------------------------------------------------------------------------
+r1941137 | sidney | 2026-12-02 18:08:55 +0000 (Wed, 02 Dec 2026) | 1 line
+ 
+ perlcritic test: disable ProhibitBareBlockLoopControls only in releases 
+before 0.05
+------------------------------------------------------------------------
+r1941135 | gbechis | 2026-12-02 17:26:05 +0000 (Wed, 02 Dec 2026) | 2 
+lines
+ 
+ Lower required ham count 100k -> 75k
+ 
+------------------------------------------------------------------------
+r1941134 | gbechis | 2026-12-02 17:17:05 +0000 (Wed, 02 Dec 2026) | 2 
+lines
+ 
+ add more abused AWS endpoints
+ 
+------------------------------------------------------------------------
+r1941120 | gbechis | 2026-12-02 15:06:24 +0000 (Wed, 02 Dec 2026) | 2 
+lines
+ 
+ add instructions on how to verify signatures before uploading release to 
+dist.apache.org
+ 
+------------------------------------------------------------------------
+r1941082 | sidney | 2026-12-02 11:12:05 +0000 (Wed, 02 Dec 2026) | 1 line
+ 
+ perlcritic test: exclude ProhibitBareBlockLoopControls, older releases 
+flag next in labelled loops
+------------------------------------------------------------------------
+r1941048 | sidney | 2026-12-01 20:20:20 +0000 (Tue, 01 Dec 2026) | 1 line
+ 
+ TxRep: keep per-message state from carrying over to the next message
+------------------------------------------------------------------------
+r1941045 | sidney | 2026-12-01 18:34:20 +0000 (Tue, 01 Dec 2026) | 1 line
+ 
+ ARC: check ARC fields for whitespace runs before parsing them for 
+trusted sealers
+------------------------------------------------------------------------
+r1941044 | sidney | 2026-12-01 18:33:21 +0000 (Tue, 01 Dec 2026) | 1 line
+ 
+ deprecate check_messageid_not_usable; faster List-Unsubscribe check in it
+------------------------------------------------------------------------
+r1941043 | sidney | 2026-12-01 18:31:57 +0000 (Tue, 01 Dec 2026) | 1 line
+ 
+ Util: check UTF-8 validity one sequence at a time in is_valid_utf_8
+------------------------------------------------------------------------
+r1941042 | sidney | 2026-12-01 18:30:45 +0000 (Tue, 01 Dec 2026) | 1 line
+ 
+ Conf::SQL: bind the user name as a parameter in the user preference query
+------------------------------------------------------------------------
+r1941041 | sidney | 2026-12-01 18:29:19 +0000 (Tue, 01 Dec 2026) | 1 line
+ 
+ OLEVBMacro: pass the zip header limit to open_zip
+------------------------------------------------------------------------
+r1941040 | sidney | 2026-12-01 18:28:12 +0000 (Tue, 01 Dec 2026) | 1 line
+ 
+ DMARC: save reports within dmarc_timeout
+------------------------------------------------------------------------
+r1941039 | sidney | 2026-12-01 18:27:00 +0000 (Tue, 01 Dec 2026) | 1 line
+ 
+ Bug 8613 - wait for a flock lock under Mail::SpamAssassin::Timeout
+------------------------------------------------------------------------
+r1941038 | sidney | 2026-12-01 18:23:10 +0000 (Tue, 01 Dec 2026) | 1 line
+ 
+ AWL: restore the umask when the database cannot be opened
+------------------------------------------------------------------------
+r1941017 | sidney | 2026-12-01 08:02:31 +0000 (Tue, 01 Dec 2026) | 1 line
+ 
+ OLEVBMacro: find external relationship targets in linear time
+------------------------------------------------------------------------
+r1940996 | sidney | 2026-11-30 18:38:00 +0000 (Mon, 30 Nov 2026) | 1 line
+ 
+ let the faraway charset pattern skip the rest of a line where it cannot 
+match
+------------------------------------------------------------------------
+r1940995 | sidney | 2026-11-30 18:36:16 +0000 (Mon, 30 Nov 2026) | 1 line
+ 
+ HeaderEval: remove an unused regex from check_outlook_message_id
+------------------------------------------------------------------------
+r1940994 | sidney | 2026-11-30 18:34:45 +0000 (Mon, 30 Nov 2026) | 1 line
+ 
+ Util: parse address headers in linear time
+------------------------------------------------------------------------
+r1940993 | sidney | 2026-11-30 18:33:37 +0000 (Mon, 30 Nov 2026) | 1 line
+ 
+ Util: remove comments from parsed addresses in linear time
+------------------------------------------------------------------------
+r1940992 | sidney | 2026-11-30 18:32:29 +0000 (Mon, 30 Nov 2026) | 1 line
+ 
+ HTML: find the end of a meta refresh URL in linear time
+------------------------------------------------------------------------
+r1940991 | sidney | 2026-11-30 18:30:48 +0000 (Mon, 30 Nov 2026) | 1 line
+ 
+ PDFInfo: find property values and link URIs in linear time
+------------------------------------------------------------------------
+r1940990 | sidney | 2026-11-30 18:29:04 +0000 (Mon, 30 Nov 2026) | 1 line
+ 
+ spamd: test the client's address before looking up its host name
+------------------------------------------------------------------------
+r1940989 | sidney | 2026-11-30 18:27:57 +0000 (Mon, 30 Nov 2026) | 1 line
+ 
+ PhishTag: replace each link URI as a literal string
+------------------------------------------------------------------------
+r1940988 | sidney | 2026-11-30 18:26:41 +0000 (Mon, 30 Nov 2026) | 1 line
+ 
+ Bug 8598 - Redirectors: bound each LWP request by url_redirector_timeout
+------------------------------------------------------------------------
+r1940987 | sidney | 2026-11-30 18:24:44 +0000 (Mon, 30 Nov 2026) | 1 line
+ 
+ copy uri_detail two levels deep in Conf::clone
+------------------------------------------------------------------------
+r1940986 | sidney | 2026-11-30 18:23:03 +0000 (Mon, 30 Nov 2026) | 1 line
+ 
+ spamd-apache2: remove a leftover debug write
+------------------------------------------------------------------------
+r1940985 | sidney | 2026-11-30 18:21:39 +0000 (Mon, 30 Nov 2026) | 1 line
+ 
+ VBounce: scan an embedded Received header for relays once, when it is 
+complete
+------------------------------------------------------------------------
+r1940984 | sidney | 2026-11-30 18:19:00 +0000 (Mon, 30 Nov 2026) | 1 line
+ 
+ Bug 8594 - spamc --headers: treat the end of a message without a blank 
+line as the end of the headers
+------------------------------------------------------------------------
+r1940983 | sidney | 2026-11-30 18:17:44 +0000 (Mon, 30 Nov 2026) | 1 line
+ 
+ linear-time link matching in ExtractText
+------------------------------------------------------------------------
+r1940956 | sidney | 2026-11-30 07:25:22 +0000 (Mon, 30 Nov 2026) | 1 line
+ 
+ tweak slow spot in __COMMENT_EXISTS
+------------------------------------------------------------------------
+r1940939 | sidney | 2026-11-29 18:03:34 +0000 (Sun, 29 Nov 2026) | 1 line
+ 
+ UPGRADE: Received-SPF headers should name the envelope sender
+------------------------------------------------------------------------
+r1940938 | sidney | 2026-11-29 17:43:54 +0000 (Sun, 29 Nov 2026) | 1 line
+ 
+ Bug 8593 - libspamc: do not build a request header past its buffer with 
+-z and a long user name
+------------------------------------------------------------------------
+r1940936 | sidney | 2026-11-29 17:34:28 +0000 (Sun, 29 Nov 2026) | 1 line
+ 
+ credit an SPF result only to the envelope sender it is for
+------------------------------------------------------------------------
+r1940934 | sidney | 2026-11-29 16:06:30 +0000 (Sun, 29 Nov 2026) | 1 line
+ 
+ Bug 8590 - spamd: read PING and SKIP headers under the socket timeout 
+and cut the echo of an unknown request line
+------------------------------------------------------------------------
+r1940932 | sidney | 2026-11-29 16:04:22 +0000 (Sun, 29 Nov 2026) | 1 line
+ 
+ count the MIME parts of the whole message against the part limit
+------------------------------------------------------------------------
+r1940931 | sidney | 2026-11-29 16:02:22 +0000 (Sun, 29 Nov 2026) | 1 line
+ 
+ keep only an invalid address for the check_invalid_* rules
+------------------------------------------------------------------------
+r1940902 | sidney | 2026-11-29 00:27:51 +0000 (Sun, 29 Nov 2026) | 1 line
+ 
+ skip the parent domain tokens of an address domain longer than a domain 
+name can be
+------------------------------------------------------------------------
+r1940901 | sidney | 2026-11-29 00:25:45 +0000 (Sun, 29 Nov 2026) | 1 line
+ 
+ let the time limit's handler run when an outer alarm is due within a 
+second
+------------------------------------------------------------------------
+r1940900 | sidney | 2026-11-29 00:23:53 +0000 (Sun, 29 Nov 2026) | 1 line
+ 
+ limit the DNS lookups made for name servers, tag values and author 
+domains
+------------------------------------------------------------------------
+r1940899 | sidney | 2026-11-29 00:22:09 +0000 (Sun, 29 Nov 2026) | 1 line
+ 
+ check all ARC fields before verifying them, parse the header under 
+arc_timeout
+------------------------------------------------------------------------
+r1940839 | sidney | 2026-11-27 20:34:03 +0000 (Fri, 27 Nov 2026) | 1 line
+ 
+ limit the charset names looked up for each message
+------------------------------------------------------------------------
+r1940838 | sidney | 2026-11-27 20:30:18 +0000 (Fri, 27 Nov 2026) | 1 line
+ 
+ Bug 8582 - spamd: finish the message objects of a request that ends in a 
+die
+------------------------------------------------------------------------
+r1940837 | sidney | 2026-11-27 20:26:58 +0000 (Fri, 27 Nov 2026) | 1 line
+ 
+ FreeMail: look up From addresses in a hash of the Reply-To addresses
+------------------------------------------------------------------------
+r1940836 | sidney | 2026-11-27 20:24:32 +0000 (Fri, 27 Nov 2026) | 1 line
+ 
+ Bug 8580 - strip leading zeros in NetSet lookups without Net::Patricia
+------------------------------------------------------------------------
+r1940808 | sidney | 2026-11-27 08:15:10 +0000 (Fri, 27 Nov 2026) | 1 line
+ 
+ Bug 8579 - a line break decoded from an encoded word becomes a space in 
+the header value
+------------------------------------------------------------------------
+r1940805 | sidney | 2026-11-26 23:52:36 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ tweak slow spots in four rawbody rules
+------------------------------------------------------------------------
+r1940802 | sidney | 2026-11-26 22:31:44 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ tweak slow spot in __JS_FROMCHARCODE
+------------------------------------------------------------------------
+r1940794 | sidney | 2026-11-26 18:47:18 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ Bug 8578 - raise the Mail::DKIM minimum from 0.39 to 0.40
+------------------------------------------------------------------------
+r1940793 | sidney | 2026-11-26 18:45:46 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ HTML: keep only the style properties that are read in the text style 
+stack
+------------------------------------------------------------------------
+r1940791 | sidney | 2026-11-26 18:34:46 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ tweak slow spots in the header rules on ALL: look at most 100 lines ahead
+------------------------------------------------------------------------
+r1940774 | sidney | 2026-11-26 11:22:29 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ tweak slow spots in six header rules
+------------------------------------------------------------------------
+r1940773 | sidney | 2026-11-26 11:19:39 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ spamd: signal a user change to the start-up state for a request with no 
+user of its own
+------------------------------------------------------------------------
+r1940772 | sidney | 2026-11-26 11:17:41 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ Message: cut the header fields of a MIME part to the lengths used for 
+the message header
+------------------------------------------------------------------------
+r1940771 | sidney | 2026-11-26 11:15:26 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ handlers: apply handler_max_parts to each attached part, add 
+HANDLER_PART_LIMIT_EXCEEDED
+------------------------------------------------------------------------
+r1940769 | sidney | 2026-11-26 10:24:58 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ tweak slow spots in nine header rules
+------------------------------------------------------------------------
+r1940768 | gbechis | 2026-11-26 10:22:43 +0000 (Thu, 26 Nov 2026) | 2 
+lines
+ 
+ improve username validation
+ 
+------------------------------------------------------------------------
+r1940765 | gbechis | 2026-11-26 09:37:51 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ add url shorteners
+------------------------------------------------------------------------
+r1940764 | gbechis | 2026-11-26 09:35:50 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ add a 2tld
+------------------------------------------------------------------------
+r1940760 | sidney | 2026-11-26 07:52:10 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ tweak slow spots in the FILL_THIS_FORM rules
+------------------------------------------------------------------------
+r1940759 | sidney | 2026-11-26 04:52:27 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ handlers: limit text parts from handlers and zip headers in an archive, 
+count zip entries as read, remove heif-dec files, add 
+HANDLER_TEXT_LIMIT_EXCEEDED, ZIP_ENTRY_LIMIT_EXCEEDED
+------------------------------------------------------------------------
+r1940758 | sidney | 2026-11-26 04:49:53 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ handlers: add handler_max_time for all the handler calls of a message, 
+handle text parts first, add HANDLER_TIME_EXCEEDED
+------------------------------------------------------------------------
+r1940757 | sidney | 2026-11-26 04:45:38 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ Handler::Image: add image_ocr_max_pixels, read image sizes from every 
+page and frame, add IMAGE_PIXEL_LIMIT_EXCEEDED
+------------------------------------------------------------------------
+r1940755 | sidney | 2026-11-26 03:31:45 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ PDF: dereference /OpenAction, trim URIs, read line continuations in 
+strings, flag PDFs with more URIs than pdf_max_uris
+------------------------------------------------------------------------
+r1940754 | sidney | 2026-11-26 03:29:31 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ PDF: limit what the parser builds from decoded data, count unfiltered 
+streams, free parsed objects, pass the timer on from image extraction
+------------------------------------------------------------------------
+r1940753 | sidney | 2026-11-26 02:55:09 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ Bug 8573 - raise the Mail::DKIM minimum from 0.31 to 0.39
+------------------------------------------------------------------------
+r1940752 | sidney | 2026-11-26 02:14:06 +0000 (Thu, 26 Nov 2026) | 1 line
+ 
+ tweak slow spot in __OBFU_HTML_ATTACH_RECHNUNG
+------------------------------------------------------------------------
+r1940749 | sidney | 2026-11-25 18:53:07 +0000 (Wed, 25 Nov 2026) | 1 line
+ 
+ NeuralNetwork: write data files by rename, release the model lock 
+however a learn ends, drop per-user caches on a user change
+------------------------------------------------------------------------
+r1940748 | sidney | 2026-11-25 18:51:18 +0000 (Wed, 25 Nov 2026) | 1 line
+ 
+ Handler::PDF: limit the text taken from pdftotext for a message, add 
+PDF_TEXT_LIMIT_EXCEEDED
+------------------------------------------------------------------------
+r1940747 | sidney | 2026-11-25 18:46:42 +0000 (Wed, 25 Nov 2026) | 1 line
+ 
+ PDF: keep an error to the part of the document it is in, keep the URIs 
+found before it
+------------------------------------------------------------------------
+r1940745 | sidney | 2026-11-25 18:44:15 +0000 (Wed, 25 Nov 2026) | 1 line
+ 
+ PDF: read each page tree node, action and resource dictionary once, 
+limit form draws in a document
+------------------------------------------------------------------------
+r1940744 | gbechis | 2026-11-25 18:02:19 +0000 (Wed, 25 Nov 2026) | 2 
+lines
+ 
+ add more Google redirectors
+ 
+------------------------------------------------------------------------
+r1940743 | gbechis | 2026-11-25 18:01:57 +0000 (Wed, 25 Nov 2026) | 1 line
+ 
+ add a 2tld
+------------------------------------------------------------------------
+r1940739 | sidney | 2026-11-25 11:19:23 +0000 (Wed, 25 Nov 2026) | 1 line
+ 
+ Bug 8567 - Handler::Archive: no "Insecure dependency in kill" warning 
+when unrar is stopped in taint mode
+------------------------------------------------------------------------
+r1940714 | sidney | 2026-11-23 22:26:28 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ Bug 8559 - remove /o from the mailto: match and from generated one-line 
+body rule code
+------------------------------------------------------------------------
+r1940713 | sidney | 2026-11-23 22:07:30 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ Bug 8561 - Timeout.pm: leave no alarm pending where no handler catches it
+------------------------------------------------------------------------
+r1940712 | sidney | 2026-11-23 18:57:35 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ spamd: set eGID and the group list together when switching users
+------------------------------------------------------------------------
+r1940711 | sidney | 2026-11-23 18:56:09 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ Bug 8559 - remove /o from regexes that change between calls
+------------------------------------------------------------------------
+r1940709 | sidney | 2026-11-23 18:54:26 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ Check: do not skip eval rules by score at run time
+------------------------------------------------------------------------
+r1940708 | sidney | 2026-11-23 18:53:06 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ PDF: stop on reference loops and at end of data, check stream and key 
+lengths
+------------------------------------------------------------------------
+r1940707 | sidney | 2026-11-23 18:51:24 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ limit nested URI levels and plugin URI length, add URI_NESTING_EXCEEDED
+------------------------------------------------------------------------
+r1940706 | sidney | 2026-11-23 18:49:55 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ DKIM: one dkim_timeout for all ADSP lookups of a message, add 
+DKIM_ADSP_LIMIT_EXCEEDED
+------------------------------------------------------------------------
+r1940705 | sidney | 2026-11-23 18:48:15 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ ARC: read sealer domains through the Mail::DKIM API, match field names 
+in any case
+------------------------------------------------------------------------
+r1940704 | sidney | 2026-11-23 18:46:43 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ HTML: test a CSS transform for scale 0 once per style, in linear time
+------------------------------------------------------------------------
+r1940702 | sidney | 2026-11-23 18:44:59 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ AuthenticationResults: take the authserv-id from the first token of the 
+field
+------------------------------------------------------------------------
+r1940701 | sidney | 2026-11-23 18:43:33 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ ParameterHeader: keep the value when an RFC 2231 charset fails to decode
+------------------------------------------------------------------------
+r1940700 | sidney | 2026-11-23 18:42:00 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ remove_spamassassin_markup: match restored header names literally
+------------------------------------------------------------------------
+r1940699 | sidney | 2026-11-23 18:39:33 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ FreeMail, HashBL: match the gmail forward address pattern in linear time
+------------------------------------------------------------------------
+r1940698 | sidney | 2026-11-23 18:37:59 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ HeaderEval: match the MSN groups list name literally
+------------------------------------------------------------------------
+r1940697 | sidney | 2026-11-23 18:36:09 +0000 (Mon, 23 Nov 2026) | 1 line
+ 
+ Bug 8536 - name the entry as configured in the netset duplicate warning
+------------------------------------------------------------------------
+r1940694 | gbechis | 2026-11-23 16:35:26 +0000 (Mon, 23 Nov 2026) | 2 
+lines
+ 
+ mention how to migrate SQL cache from short_url_cache table to the new 
+redir_url_cache table.
+ 
+------------------------------------------------------------------------
+r1940641 | sidney | 2026-11-21 22:13:31 +0000 (Sat, 21 Nov 2026) | 1 line
+ 
+ make the forged Juno Received check linear
+------------------------------------------------------------------------
+r1940640 | sidney | 2026-11-21 22:08:45 +0000 (Sat, 21 Nov 2026) | 1 line
+ 
+ Bug 6421 - spamd: write a reply in as many partial writes as it takes
+------------------------------------------------------------------------
+r1940583 | sidney | 2026-11-20 18:59:24 +0000 (Fri, 20 Nov 2026) | 1 line
+ 
+ improve MIME boundary parsing for long boundaries
+------------------------------------------------------------------------
+r1940582 | sidney | 2026-11-20 18:56:47 +0000 (Fri, 20 Nov 2026) | 1 line
+ 
+ base the if can() restriction on the user preferences parse mode
+------------------------------------------------------------------------
+r1940581 | sidney | 2026-11-20 18:55:01 +0000 (Fri, 20 Nov 2026) | 1 line
+ 
+ keep enlist_addrlist lists apart from other settings, check generated 
+names
+------------------------------------------------------------------------
+r1940580 | sidney | 2026-11-20 18:53:15 +0000 (Fri, 20 Nov 2026) | 1 line
+ 
+ sa-compile: pass rule text as data
+------------------------------------------------------------------------
+r1940579 | sidney | 2026-11-20 18:50:21 +0000 (Fri, 20 Nov 2026) | 1 line
+ 
+ sa-update: accept only HTTP and HTTPS mirrors, adjust curl options
+------------------------------------------------------------------------
+r1940578 | sidney | 2026-11-20 18:48:44 +0000 (Fri, 20 Nov 2026) | 1 line
+ 
+ sa-update: extend --allowplugins filtering to another setting
+------------------------------------------------------------------------
+r1940576 | sidney | 2026-11-20 18:46:43 +0000 (Fri, 20 Nov 2026) | 1 line
+ 
+ sa-update: extend --allowplugins filtering to include lines
+------------------------------------------------------------------------
+r1940569 | gbechis | 2026-11-20 17:58:31 +0000 (Fri, 20 Nov 2026) | 2 
+lines
+ 
+ pass rule names as data
+ 
+------------------------------------------------------------------------
+r1940556 | gbechis | 2026-11-20 11:54:13 +0000 (Fri, 20 Nov 2026) | 2 
+lines
+ 
+ add another Google abused redirector
+ 
+------------------------------------------------------------------------
+r1940469 | sidney | 2026-11-19 09:14:29 +0000 (Thu, 19 Nov 2026) | 1 line
+ 
+ speed up slow rule to linear time
+------------------------------------------------------------------------
+r1940435 | gbechis | 2026-11-18 17:06:04 +0000 (Wed, 18 Nov 2026) | 1 line
+ 
+ add more AWS abused 4tld domains
+------------------------------------------------------------------------
+r1940433 | gbechis | 2026-11-18 17:04:32 +0000 (Wed, 18 Nov 2026) | 1 line
+ 
+ typo
+------------------------------------------------------------------------
+r1940432 | gbechis | 2026-11-18 16:51:58 +0000 (Wed, 18 Nov 2026) | 1 line
+ 
+ add a url shortener
+------------------------------------------------------------------------
+r1940393 | gbechis | 2026-11-17 14:15:58 +0000 (Tue, 17 Nov 2026) | 2 
+lines
+ 
+ abused Microsoft redirector supports HEAD requests now
+ 
+------------------------------------------------------------------------
+r1940386 | gbechis | 2026-11-17 11:58:52 +0000 (Tue, 17 Nov 2026) | 2 
+lines
+ 
+ add Hubspot's 3tlds
+ 
+------------------------------------------------------------------------
+r1940367 | sidney | 2026-11-16 20:09:24 +0000 (Mon, 16 Nov 2026) | 1 line
+ 
+ change 4.0.2 to 4.0.3 in short link to bugzilla search and gpg example 
+command. Remove no longer working gpg key server. minor punctuation fixes.
+------------------------------------------------------------------------
+r1940356 | gbechis | 2026-11-16 10:44:49 +0000 (Mon, 16 Nov 2026) | 2 
+lines
+ 
+ add a url shortener
+ 
+------------------------------------------------------------------------
+r1940353 | gbechis | 2026-11-16 09:29:28 +0000 (Mon, 16 Nov 2026) | 2 
+lines
+ 
+ Apache SpamAssassin 4.0.3-rc3 released
+ 
+------------------------------------------------------------------------
+r1940351 | gbechis | 2026-11-16 09:17:33 +0000 (Mon, 16 Nov 2026) | 1 line
+ 
+ preparing to release 4.0.3-rc3
+------------------------------------------------------------------------
 r1940347 | sidney | 2026-11-15 20:40:09 +0000 (Sun, 15 Nov 2026) | 1 line
  
  remove obsolete log message and comment from test
