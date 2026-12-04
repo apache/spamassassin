@@ -1,40 +1,40 @@
 ##### WITH NEW RULES AND SCORES #####
 
 # SUMMARY for threshold 5.0:
-# Correctly non-spam:  48748  4.410%  (76.655% of non-spam corpus)
-# Correctly spam:     897130  81.163%  (86.117% of spam corpus)
-# False positives:     14846  1.343%  (23.345% of nonspam, 6448432 weighted)
-# False negatives:    144622  13.084%  (13.883% of spam, 347527 weighted)
-# Average score for spam:  7.6    nonspam: 2.0
-# Average for false-pos:   5.3  false-neg: 2.4
-# TOTAL:              1105346  100.00%
+# Correctly non-spam:  48750  4.464%  (76.650% of non-spam corpus)
+# Correctly spam:     878488  80.447%  (85.422% of spam corpus)
+# False positives:     14851  1.360%  (23.350% of nonspam, 6372241 weighted)
+# False negatives:    149921  13.729%  (14.578% of spam, 375630 weighted)
+# Average score for spam:  7.7    nonspam: 2.0
+# Average for false-pos:   5.3  false-neg: 2.5
+# TOTAL:              1092010  100.00%
 
 Reading scores from "tmprules"...
 Reading per-message hit stat logs and scores...
 
 # SUMMARY for threshold 5.0:
-# Correctly non-spam:   6120  76.41%
-# Correctly spam:     113591  87.35%
-# False positives:      1889  23.59%
-# False negatives:     16457  12.65%
-# TCR(l=50): 1.172586  SpamRecall: 87.345%  SpamPrec: 98.364%
+# Correctly non-spam:   6127  76.50%
+# Correctly spam:     111019  86.49%
+# False positives:      1882  23.50%
+# False negatives:     17344  13.51%
+# TCR(l=50): 1.151816  SpamRecall: 86.488%  SpamPrec: 98.333%
 
 ##### WITHOUT NEW RULES AND SCORES #####
 Reading scores from "../rules-base"...
 Reading per-message hit stat logs and scores...
 
 # SUMMARY for threshold 5.0:
-# Correctly non-spam:  61796  97.17%
-# Correctly spam:     264828  25.42%
-# False positives:      1798  2.83%
-# False negatives:    776924  74.58%
-# TCR(l=50): 1.201803  SpamRecall: 25.421%  SpamPrec: 99.326%
+# Correctly non-spam:  61854  97.25%
+# Correctly spam:     259078  25.19%
+# False positives:      1747  2.75%
+# False negatives:    769331  74.81%
+# TCR(l=50): 1.200457  SpamRecall: 25.192%  SpamPrec: 99.330%
 Reading scores from "../rules-base"...
 Reading per-message hit stat logs and scores...
 
 # SUMMARY for threshold 5.0:
-# Correctly non-spam:   7830  97.77%
-# Correctly spam:      32837  25.25%
-# False positives:       179  2.23%
-# False negatives:     97211  74.75%
-# TCR(l=50): 1.225007  SpamRecall: 25.250%  SpamPrec: 99.458%
+# Correctly non-spam:   7805  97.45%
+# Correctly spam:      32345  25.20%
+# False positives:       204  2.55%
+# False negatives:     96018  74.80%
+# TCR(l=50): 1.208486  SpamRecall: 25.198%  SpamPrec: 99.373%
