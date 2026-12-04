@@ -715,8 +715,10 @@ SKIP: {
   is_deeply($r{recorded}[0], [ sort { $a cmp $b } LANDING_URL, REDIR_URL ], "$what: both destinations are recorded");
 }
 
-# Chrome fetches an http URL on the default port as https first. The https
-# URL is looked up in turn, and only a real redirect sets redir_url_301.
+# Chrome fetches an http URL on the default port as https first. A real
+# redirect is followed but its code is not recorded: the cache stores the
+# destination URL (not the code), so a redir_url_301 could not be reproduced
+# on a cache hit, and rules must fire identically cached or not.
 {
   my $up = 'http://192.0.2.10/u';
   (my $up_https = $up) =~ s/^http:/https:/;
@@ -729,7 +731,10 @@ SKIP: {
   ok(!$r{hits}[0]{SELENIUM_301}, "$what: redir_url_301 is not set");
   ok($r{hits}[0]{SELENIUM_200}, "$what: the URL is recorded as not redirecting");
   is_deeply($r{recorded}[0], [], "$what: no destination is recorded");
-  ok($r{hits}[1]{SELENIUM_301}, 'a redirect to another host sets redir_url_301');
+  ok(!$r{hits}[1]{SELENIUM_301},
+     'a redirect to another host does not set redir_url_301 (cache stores the destination, not the code)');
+  ok((grep { $_ eq LANDING_URL } @{ $r{recorded}[1] }),
+     'a redirect to another host is still followed and its destination recorded');
 }
 
 # url_redirector_timeout bounds each Selenium navigation.
