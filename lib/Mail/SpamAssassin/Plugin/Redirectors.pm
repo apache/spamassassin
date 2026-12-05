@@ -2305,7 +2305,9 @@ sub _do_http {
       }
 
       if((exists $response->headers->{location}) or $http_equiv) {
-        $location = $response->headers->{location} if not $http_equiv;
+        # A response can carry several Location headers: take the first
+        # (the raw header hash holds an array ref then)
+        ($location) = $response->header('Location') if not $http_equiv;
         if($redir_url ne $location) {
           if ($conf->{url_redirector_loginfo}) {
             info("found $redir_url => $location");
@@ -2321,20 +2323,13 @@ sub _do_http {
 
   $self->cache_add($redir_url, $location);
 
-  # Resolve relative Location header to absolute.
-  if ($location !~ m{^[a-z]+://}i) {
-    if($location =~ /^(ftp|mailto|tel):/) {
-      dbg("Unsupported protocol scheme \"$1:\"");
-      return;
-    }
-    my $orig_location = $location;
-    my $base = $redir_url;
-    if (index($location, '/') == 0) {
-      $base =~ s{^([a-z]+://.*?)[/?#].*}{$1};
-    } else {
-      $base =~ s{^([a-z]+://.*/)}{$1};
-    }
-    $location = "$base$location";
+  my $orig_location = $location;
+  $location = _resolve_location($location, $redir_url);
+  if (!defined $location) {
+    dbg("Unsupported redirection target \"$orig_location\"");
+    return;
+  }
+  if ($location ne $orig_location) {
     dbg("looks like a redirection to a relative URI: $redir_url => $location ($orig_location)");
   }
 
@@ -2353,6 +2348,28 @@ sub _do_http {
   }
 
   return $location;
+}
+
+# Resolves a Location against the URL that was requested, as a browser does:
+# surrounding spaces and control characters are dropped, tabs and line breaks
+# removed, and a backslash before the query reads as a slash, so "//host/",
+# "/\host/" and "\\host/" all lead to another host. The rest is RFC 3986
+# resolution. An absolute "scheme://" Location is returned as it is. Returns
+# undef when the target is not an http(s) URL with a host.
+sub _resolve_location {
+  my ($location, $base) = @_;
+
+  $location =~ s/^[\x00-\x20]+|[\x00-\x20]+\z//g;
+  $location =~ tr/\t\n\r//d;
+  $location =~ s{^([^?#]*)}{ (my $p = $1) =~ tr|\\|/|; $p }e;
+  return $location if $location =~ m{^[a-z][a-z0-9+.-]*://}i;
+
+  require URI;
+  my $abs = URI->new_abs($location, $base);
+  my $scheme = $abs->scheme;
+  return unless defined $scheme && $scheme =~ /^https?\z/i
+    && length($abs->host // '');
+  return $abs->as_string;
 }
 
 # A plain http->https on same host is not a redirect
