@@ -158,7 +158,10 @@ my @embedded = (
 # +3 wrapper-param checks, +6 clear_url_redirector checks, +4 restore checks,
 # +2 is_admin checks, +3 user preferences checks,
 # +13 url_redirector_selenium_resource checks
-plan tests => scalar(@cases) + scalar(@embedded) + 3 + 6 + 4 + 2 + 3 + 13;
+# +3 walk-redirects embedded-fallback checks
+# +2 plain-200 record+embedded checks, +2 redir_url_500 real-vs-synthesized checks
+# +2 real-301 follow checks, +2 meta-refresh 200 follow + no-record checks
+plan tests => scalar(@cases) + scalar(@embedded) + 3 + 6 + 4 + 2 + 3 + 13 + 3 + 2 + 2 + 2 + 2;
 
 for my $c (@cases) {
   my ($uri, $expect_method, $desc) = @$c;
@@ -212,6 +215,149 @@ for my $c (@embedded) {
     Mail::SpamAssassin::URI->new('https://news.example/signup?foo=bar&r=to8ex'),
     $nocap_conf);
   ok(!defined $r, 'no-capture-group param regex yields no embedded uri');
+}
+
+# When a configured redirector is fetched but the response is not an HTTP
+# redirect (no Location header -- e.g. google.com/url now answers 200 with an
+# HTML/JS interstitial), the walker must still fall through to embedded-URI
+# extraction and record the target carried in the querystring, instead of
+# abandoning the chain. _do_http is mocked to return undef (the no-Location
+# case); a real network request is neither made nor needed.
+{
+  my $conf = {
+    url_redirector_params      => qr/(?:q|url|u)=(.*)/i,
+    max_redir_urls             => 10,
+    max_redir_url_redirections => 10,
+    url_skip_redirect_to       => {},
+  };
+  Mail::SpamAssassin::Plugin::Redirectors::_add_redirector_entry(
+    $conf, 'www.google.com/url', 'get');
+
+  # Minimal PerMsgStatus stub: just enough for _walk_redirects and
+  # _add_redirect_uri. add_uri_detail_list records what the walker adds.
+  my %added;
+  my $pms = bless {
+    conf => $conf,
+    uri_detail_list => {},
+  }, 'Redir_Test_PMS';
+  {
+    no warnings 'once';
+    *Redir_Test_PMS::add_uri_detail_list = sub {
+      my ($self, $uri, $types) = @_;
+      $self->{uri_detail_list}{$uri} ||= {};
+      $self->{uri_detail_list}{$uri}{types}{$_} = 1 for keys %$types;
+      return $uri;
+    };
+  }
+
+  # Mock _do_http to behave like a 200 interstitial: a matched redirector,
+  # but no Location header, so it returns undef.
+  no warnings 'redefine';
+  local *Mail::SpamAssassin::Plugin::Redirectors::_do_http = sub { return undef };
+
+  my $self = bless { net_disabled => 0 }, 'Mail::SpamAssassin::Plugin::Redirectors';
+  my $start = 'https://www.google.com/url?q=https://dest.example/p&source=gmail';
+  $self->_walk_redirects($start, {}, $pms, 0, {});
+
+  ok($pms->{redir_url}, 'redirector match sets redir_url even on a non-redirect response');
+  ok(exists $pms->{uri_detail_list}{'https://dest.example/p'},
+     'embedded target extracted after a non-redirect (200 interstitial) response');
+  ok($pms->{uri_detail_list}{'https://dest.example/p'}{types}{redirect},
+     'embedded target recorded with the redirect type');
+}
+
+# The live LWP branch of _do_http records the final non-redirect status code
+# for redir_url_code(), and must distinguish real server statuses from an
+# LWP-synthesized 500 (a client-side failure such as a DNS error or timeout,
+# which carries Client-Warning: Internal response). Exercised with a stub
+# UA/response -- no real network request is made.
+{
+  no warnings qw(once redefine);
+
+  # Minimal response-method dispatch, keyed on the blessed stub's own fields.
+  # is_redirect mirrors LWP: true for a 3xx status (the plugin then follows the
+  # Location header instead of entering the non-redirect code-handling block).
+  *Redir_Test_Response::is_redirect = sub { $_[0]->{code} =~ /^3\d\d$/ ? 1 : 0 };
+  *Redir_Test_Response::code        = sub { $_[0]->{code} };
+  *Redir_Test_Response::content     = sub { $_[0]->{content} };
+  *Redir_Test_Response::status_line = sub { $_[0]->{code} . ' X' };
+  *Redir_Test_Response::header      = sub { $_[0]->{client_warning} };
+  # headers->{location} is a hash deref in the plugin (tested with exists), so
+  # return a hashref that carries the location key only when one is set.
+  *Redir_Test_Response::headers     = sub {
+    defined $_[0]->{location} ? +{ location => $_[0]->{location} } : +{};
+  };
+  *Redir_Test_UA::agent             = sub { };
+
+  # Run _walk_redirects against one stubbed response and return the $pms.
+  my $run = sub {
+    my (%resp) = @_;
+    my $conf = {
+      url_redirector_params      => qr/(?:q|url|u)=(.*)/i,
+      max_redir_urls             => 10,
+      max_redir_url_redirections => 10,
+      url_skip_redirect_to       => {},
+      url_redirector_custom_ua   => {},
+      url_redirector_user_agent  => 'test-agent',
+      url_redirector_loginfo     => 0,
+    };
+    Mail::SpamAssassin::Plugin::Redirectors::_add_redirector_entry(
+      $conf, 'www.google.com/url', 'get');
+    my $pms = bless { conf => $conf, uri_detail_list => {} }, 'Redir_Test_PMS';
+    my $response = bless { %resp }, 'Redir_Test_Response';
+    local *Redir_Test_UA::get = sub { $response };
+    local *Mail::SpamAssassin::Plugin::Redirectors::_get_lwp_ua =
+      sub { bless {}, 'Redir_Test_UA' };
+    my $self = bless { net_disabled => 0 }, 'Mail::SpamAssassin::Plugin::Redirectors';
+    $self->_walk_redirects(
+      'https://www.google.com/url?q=https://dest.example/p&source=gmail',
+      {}, $pms, 0, {});
+    return $pms;
+  };
+
+  # A plain 200 with no meta-refresh is a terminal status (not a redirect) and
+  # is cached as the code, so it records redir_url_200 for redir_url_code('200')
+  # and short_url_200(); it also still extracts the embedded querystring target.
+  my $pms = $run->(code => 200, content => '<html>no refresh</html>',
+                   client_warning => undef);
+  ok($pms->{redir_url_200},
+     'a plain 200 (no meta-refresh) records redir_url_200');
+  ok($pms->{uri_detail_list}{'https://dest.example/p'}{types}{redirect},
+     '200 interstitial still extracts the embedded querystring target');
+
+  # A genuine server 500 (no Client-Warning) is a real status and is recorded.
+  $pms = $run->(code => 500, content => '', client_warning => undef);
+  ok($pms->{redir_url_500},
+     'a genuine server 500 records redir_url_500');
+
+  # An LWP-synthesized 500 (Client-Warning: Internal response) is a client-side
+  # failure, not a status the redirector returned, so it is NOT recorded.
+  $pms = $run->(code => 500, content => '', client_warning => 'Internal response');
+  ok(!$pms->{redir_url_500},
+     'an LWP-synthesized 500 (client-side failure) does not record redir_url_500');
+
+  # A real server 301 (is_redirect true) is followed via its Location header.
+  # Its numeric code is NOT recorded: the cache stores the destination URL (not
+  # the code), so a cached hit could not reproduce a redir_url_301, and rules
+  # must fire identically whether or not the URL was cached.
+  # The Location points off the redirector list so the chain terminates.
+  $pms = $run->(code => 301, content => '',
+                location => 'https://dest.example/final');
+  ok($pms->{redir_url_valid},
+     'a real server 301 is followed (redir_url_valid set)');
+  ok($pms->{uri_detail_list}{'https://dest.example/final'}{types}{redirect},
+     'a real server 301 adds its Location target with the redirect type');
+
+  # A 200 interstitial WITH a meta-refresh is followed to the refresh target.
+  # Its code is NOT recorded: the cache stores the destination URL, so a cached
+  # hit could not reproduce a redir_url_200, and rules must fire identically
+  # whether or not the URL was cached.
+  $pms = $run->(code => 200,
+                content => '<meta http-equiv="refresh" content="0; url=https://dest.example/p">');
+  ok($pms->{redir_url_valid},
+     'a meta-refresh 200 is followed to the refresh target (redir_url_valid set)');
+  ok(!$pms->{redir_url_200},
+     'a meta-refresh 200 does not record redir_url_200 (cached as the destination, not the code)');
 }
 
 # clear_url_redirector behavior
