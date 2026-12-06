@@ -550,6 +550,8 @@ sub idn_to_ascii {
   if ($s !~ tr/a-zA-Z0-9_.:[]-//c || !($have_libidn||$have_libidn2)) {
     return lc $s; # retains taintedness
   }
+  # the IDN libraries take a C string, which a NUL byte would end
+  return lc $s  if $s =~ tr/\x00//;
 
   #if (exists $idn_cache->{$s}) {
   #  dbg("util: idn_to_ascii: converted to ACE: '$s' -> '$idn_cache->{$s}' (cached)");
