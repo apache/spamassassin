@@ -521,9 +521,18 @@ sub _check_arc_override {
   return if !defined $pms->{dmarc_result} || $pms->{dmarc_result} eq 'pass';
   return unless $pms->{arc_auth_results};
 
+  # a sealer's dmarc result is for the From domain that it names
+  my $from_domain = lc(($pms->get('From:first:addr:host'))[0] // '');
+  return if $from_domain eq '';
+
   foreach my $aar (@{$pms->{arc_auth_results}}) {
     my $dmarc_aar = $aar->{results}{dmarc};
     next if !$dmarc_aar || $dmarc_aar->{result} ne 'pass';
+    if (lc($dmarc_aar->{properties}{header}{from} // '') ne $from_domain) {
+      dbg("trusted ARC AAR i=%s: dmarc=pass is not for %s",
+          $aar->{arc_index}, $from_domain);
+      next;
+    }
     dbg("DMARC overridden by trusted ARC AAR i=%s: dmarc=%s",
         $aar->{arc_index}, $dmarc_aar->{result});
     $pms->{dmarc_result} = 'pass';
