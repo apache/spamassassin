@@ -469,6 +469,8 @@ sub _check_spf {
     dbg("spf: ignoring any Received-SPF headers from internal hosts, by admin setting");
   } elsif ($scanner->{checked_for_received_spf_header}) {
     dbg("spf: already checked for Received-SPF headers, proceeding with DNS based checks");
+  } elsif (!defined $scanner->{relays_external}->[0]) {
+    dbg("spf: no external relay, not using any Received-SPF header");
   } else {
     $scanner->{checked_for_received_spf_header} = 1;
     dbg("spf: checking to see if the message has a Received-SPF header that we can use");
@@ -506,7 +508,9 @@ sub _check_spf {
 	  }
 
 	  $self->_set_spf_result($scanner, $identity, $result);
-	  $self->_set_reused_sender($scanner, $kv->{'envelope-from'}) if !$identity;
+	  # RFC 7208 9.1: envelope-from is a mailbox
+	  $self->_set_reused_sender($scanner, ($kv->{'envelope-from'} // '') =~ /\@/
+	      ? $kv->{'envelope-from'} : undef) if !$identity;
 	  dbg("spf: re-using %s result from Received-SPF header: %s",
               ($identity ? 'helo' : 'mfrom'), $result);
 
