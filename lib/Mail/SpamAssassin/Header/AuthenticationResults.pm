@@ -192,7 +192,10 @@ sub _parse_method_value {
         if (s/^([\w-]+)\.([\w-]+)\s*=\s*//) {
             my ($ptype, $property) = (lc($1), lc($2));
             my $pval;
-            if (s/^$QUOTED_STRING\s*//) {
+            # a quoted local part with its domain is one value
+            if (s/^("(?:[^"\\]++|\\.)*+"\@\S*)\s*//) {
+                $pval = $1;
+            } elsif (s/^$QUOTED_STRING\s*//) {
                 $pval = $1;
             } elsif (s/^(\S+)\s*//) {
                 $pval = $1;

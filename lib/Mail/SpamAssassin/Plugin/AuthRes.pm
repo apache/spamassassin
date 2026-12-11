@@ -272,6 +272,48 @@ sub check_authres_result {
   return ($wanted_result eq $result) ? 1 : 0;
 }
 
+# Forms of the DKIM-Signature tag values that a server may copy into its
+# results (RFC 8601, RFC 6008) which hold no separator or quote character
+# of that field, decoded or not.  The local part of i= is of RFC 5322
+# atext, with "=" only as =3D.
+my %PLAIN_TAG = (
+  d => qr{^\s*[A-Za-z0-9._-]+\s*\z},
+  s => qr{^\s*[A-Za-z0-9._-]+\s*\z},
+  a => qr{^\s*[A-Za-z0-9-]+\s*\z},
+  i => qr{^\s*(?:[A-Za-z0-9.!#\$%&'*+/?^_`{|}~-]|=3D)*\@[A-Za-z0-9._-]+\s*\z},
+  b => qr{^[A-Za-z0-9+/=\s]*\z},
+);
+
+# false if a line of the header section starts a DKIM-Signature field that
+# is not a list of tags, or has one of the above tags twice or in another form
+sub _signature_tags_plain {
+  my ($pms) = @_;
+
+  # the header section as the MTA saw it: up to the first empty line.
+  # SpamAssassin ends the header early at a MIME boundary or after a few
+  # invalid lines; the MTA reads on to the first empty line
+  my $msg = $pms->{msg};
+  my $head = $msg->get_pristine_header();
+  if ($msg->{missing_head_body_separator}) {
+    my $body = $msg->get_pristine_body();
+    my ($more) = $body =~ /\A(.*?)^\r?$/ms;
+    $head .= defined $more ? $more : $body;
+  }
+
+  foreach my $field ($head =~
+                     /^DKIM-Signature[ \t]*:([^\n]*(?:\n[ \t][^\n]*)*)/mgi) {
+    my %seen;
+    foreach my $tag (split(/;/, $field)) {
+      next if $tag !~ /\S/;
+      $tag =~ /^\s*([A-Za-z0-9_]+)\s*=/  or return 0;
+      my ($name, $value) = (lc $1, substr($tag, $+[0]));
+      next if !$PLAIN_TAG{$name};
+      return 0 if $seen{$name}++ || $value !~ $PLAIN_TAG{$name};
+    }
+  }
+  return 1;
+}
+
 sub parsed_metadata {
   my ($self, $opts) = @_;
 
@@ -288,15 +330,24 @@ sub parsed_metadata {
     $nethdr = 'ALL';
   }
 
-  foreach my $hdr (split(/^/m, $pms->get($nethdr))) {
-    if ($hdr =~ /^Authentication-Results:\s*(.+)/i) {
-      push @authres, $1;
+  # raw: decoding an encoded word can turn one token into several
+  foreach my $hdr ($pms->get($nethdr.':raw')) {
+    if ($hdr =~ /^Authentication-Results[ \t]*:\s*+(.*\S)/is) {
+      (my $val = $1) =~ s/\r?\n[ \t]+/ /g;
+      push @authres, $val;
     }
   }
 
   if (!@authres) {
     dbg("authres: no Authentication-Results headers found from %s",
       $pms->{conf}->{authres_networks});
+    return 0;
+  }
+
+  # such a value can add to or change the results in a server's field
+  if (!_signature_tags_plain($pms)) {
+    dbg("authres: DKIM-Signature tag value not in plain form, not using ".
+        "Authentication-Results");
     return 0;
   }
 
