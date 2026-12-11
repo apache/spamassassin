@@ -162,7 +162,7 @@ $subject = $mail->get_header("Subject");
 $mail->finish();
 ok($subject eq "a b mem_brain =?  invalid ?=\n");
 
-# Bug 8627: an inline text/html part whose name has a mapped
+# an inline text/html part whose name has a mapped
 # extension (e.g. foo.pdf) must keep its declared type, not be remapped
 # to the extension's type.
 {
