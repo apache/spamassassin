@@ -552,12 +552,27 @@ sub decode_and_normalize {
 
 # Detect UTF-16 and its byte order.  Returns an Encode decoder -- UTF-16 when
 # there is a BOM (it consumes the BOM and takes the byte order from it), or
-# UTF-16LE / UTF-16BE when the NUL bytes show the byte order -- or undef when
-# the data does not look like UTF-16.  Only the first 1024 bytes are examined.
+# UTF-16LE / UTF-16BE when the spaces or the NUL bytes show the byte order --
+# or undef when the data does not look like UTF-16.  With a true second
+# argument (the charset is declared UTF-16), the byte order with more spaces
+# (U+0020) in the whole text is tried first.  The NUL test examines only the
+# first 1024 bytes.
 sub detect_utf16 {
 	if( $_[0] =~ /^(?:\xff\xfe|\xfe\xff)/ ) {
 		dbg( "message: detect_utf16: found BOM" );
 		return Encode::find_encoding("UTF-16");
+	}
+
+	# Text declared UTF-16: the byte order with more spaces in the whole
+	# text
+	if( $_[1] ) {
+		my( $le, $be ) = ( 0, 0 );
+		$le++ while $_[0] =~ /\G(?:..)*?\x20\x00/gs;
+		$be++ while $_[0] =~ /\G(?:..)*?\x00\x20/gs;
+		if( $le != $be ) {
+			dbg( "message: detect_utf16: UTF-16%s by its spaces", $le > $be ? 'LE' : 'BE' );
+			return Encode::find_encoding( $le > $be ? "UTF-16LE" : "UTF-16BE" );
+		}
 	}
 
 	# In UTF-16 text that is mostly ASCII, the high byte of each code unit is
@@ -673,23 +688,24 @@ sub _normalize {
 
   if ($charset_declared eq '' || $charset_declared =~ /^UTF[ -]?16/i) {
     # Undeclared, or declared UTF-16: raw UTF-16 is full of NUL bytes that no
-    # text rule can match.  A BOM or the NUL pattern found by detect_utf16()
-    # wins over the label, since spammers use UTF-16 without a BOM or declared
-    # byte order (https://bz.apache.org/SpamAssassin/show_bug.cgi?id=7252).
+    # text rule can match.  A BOM, the byte order of the spaces (declared
+    # UTF-16 only) or the NUL pattern found by detect_utf16() wins over the
+    # label
     # Failing that, a UTF-16 label is trusted: its byte order if it names one,
     # else big-endian (RFC 2781).  Undeclared text that is not UTF-16 is left
     # to the detection fallbacks below.
     #
-    # With a BOM or the NUL pattern the data is known to be UTF-16, so decode
-    # leniently: a lone surrogate (legal in a JavaScript string, e.g. a pair
-    # split across two string literals) becomes U+FFFD instead of failing the
-    # whole part.  A label alone is weaker evidence, so that decode stays strict.
+    # With a BOM, the spaces or the NUL pattern the data is known to be
+    # UTF-16, so decode leniently: a lone surrogate (legal in a JavaScript
+    # string, e.g. a pair split across two string literals) becomes U+FFFD
+    # instead of failing the whole part.  A label alone is weaker evidence, so
+    # that decode stays strict.
     #
     # The lenient check must be exactly FB_DEFAULT (0), without LEAVE_SRC:
     # Encode::Unicode before Encode 2.99 (e.g. core Encode of perl <= 5.28)
     # croaks on a malformed surrogate whenever check is non-zero, LEAVE_SRC
     # included.  With check 0 Encode never modifies the source anyway.
-    my $decoder = detect_utf16( $_[0] );
+    my $decoder = detect_utf16( $_[0], $charset_declared ne '' );
     my $check = Encode::FB_DEFAULT;
     if (!defined $decoder && $charset_declared ne '') {
       $decoder = Encode::find_encoding(

@@ -208,7 +208,7 @@ subtest '_normalize(undef charset) leaves text with a stray NUL unchanged' => su
 # With no BOM and no NUL pattern (CJK), detect_utf16() returns undef, so the
 # declared byte order is used -- big-endian for a plain "UTF-16" (RFC 2781).
 subtest '_normalize: declared UTF-16 label used when there is no evidence' => sub {
-  plan tests => 3;
+  plan tests => 4;
   my $want = Encode::encode('UTF-8', $cjk);
   is(Mail::SpamAssassin::Message::Node::_normalize(
        Encode::encode('UTF-16LE', $cjk), 'UTF-16LE', 0, 0), $want,
@@ -219,6 +219,11 @@ subtest '_normalize: declared UTF-16 label used when there is no evidence' => su
   is(Mail::SpamAssassin::Message::Node::_normalize(
        Encode::encode('UTF-16BE', $cjk), 'UTF-16', 0, 0), $want,
      'plain UTF-16 label defaults to big-endian');
+  my $spaced = "\x{4e16}\x{754c}\x{4f60}\x{597d} " x 20;
+  is(Mail::SpamAssassin::Message::Node::_normalize(
+       Encode::encode('UTF-16LE', $spaced), 'UTF-16', 0, 0),
+     Encode::encode('UTF-8', $spaced),
+     'plain UTF-16 label: the byte order of the spaces is used');
 };
 
 # --- declared UTF-16 with evidence: the evidence wins over the label ---------
