@@ -953,11 +953,22 @@ sub _prefer_author_signatures {
 
   my @authors = map { lc } keys %{$pms->{dkim_author_domains} || {}};
   return $str  if !@authors;
-  my(@aligned, @other);
+  my(@d, %al);
   for my $i (@si) {
-    my $d = $f[$i] =~ /[;:\s]d[ \t\r\n]*=[ \t\r\n]*([^;\s]+)/i ? lc $1 : '';
-    my $al = $d ne '' && grep { $_ eq $d || substr($_, -length($d)-1) eq ".$d" } @authors;
-    push @{ $al ? \@aligned : \@other }, $f[$i];
+    push @d, $f[$i] =~ /[;:\s]d[ \t\r\n]*=[ \t\r\n]*([^;\s]+)/i ? lc $1 : '';
+    $al{$d[-1]} = 0;
+  }
+  for my $dom (@authors) {
+    $al{$dom} = 1  if exists $al{$dom};
+    my $pos = length($dom) > 256 ? length($dom) - 256 : 0;
+    while (($pos = index($dom, '.', $pos) + 1) > 0) {
+      my $parent = substr($dom, $pos);
+      $al{$parent} = 1  if exists $al{$parent};
+    }
+  }
+  my(@aligned, @other);
+  for my $n (0 .. $#si) {
+    push @{ $d[$n] ne '' && $al{$d[$n]} ? \@aligned : \@other }, $f[$si[$n]];
   }
   return $str  if !@aligned;
   dbg("dkim: %d signatures, more than dkim_max_signatures %d, verifying ".
