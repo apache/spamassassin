@@ -267,14 +267,23 @@ sub header {
     # in the pristine copy.  Fields that decide how the message is parsed
     # and scored (MIME structure, originator, subject...) are still stored
     # after the cap, a few of each.
+    my $replace;
     if (@{ $self->{'header_order'} || [] } >= MAX_HEADER_FIELDS) {
       $self->{'truncated_header'} = 1;
       $self->{'too_many_header_fields'} = 1;
-      return unless $ESSENTIAL_HEADERS{$key} &&
-        @{ $self->{'headers'}->{$key} || [] } < MAX_ESSENTIAL_HEADER_FIELDS;
+      return unless $ESSENTIAL_HEADERS{$key};
+      # past the limit for its name a field replaces the last one stored, so
+      # that the last field of a name is the same one as without the cap
+      $replace =
+        @{ $self->{'headers'}->{$key} || [] } >= MAX_ESSENTIAL_HEADER_FIELDS;
     }
 
-    push @{ $self->{'header_order'} }, $rawkey;
+    if ($replace) {
+      pop @{ $self->{'headers'}->{$key} };
+      pop @{ $self->{'raw_headers'}->{$key} };
+    } else {
+      push @{ $self->{'header_order'} }, $rawkey;
+    }
     if ( !exists $self->{'headers'}->{$key} ) {
       $self->{'headers'}->{$key} = [];
       $self->{'raw_headers'}->{$key} = [];
