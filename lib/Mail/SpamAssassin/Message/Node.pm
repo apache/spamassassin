@@ -517,9 +517,20 @@ sub decode_and_normalize {
     # subroutine _normalize() to return Unicode text.  See Bug 7133
     #
     # Pass an undeclared charset through as undef, not us-ascii, so
-    # _normalize() can detect it (e.g. undeclared UTF-16).
+    # _normalize() can detect it (e.g. undeclared UTF-16).  Not for a
+    # text/plain or text/html part of the message without a byte order
+    # mark: a reader does not show that as UTF-16, so it is read as us-ascii.
+    # The same for one with a mark that is not valid UTF-16 to its end.
+    my $declared = $self->{charset};
+    if ((!defined $declared || $declared eq '') && !$self->{synthetic}
+        && $self->effective_type =~ m{^text/(?:plain|html)\z}
+        && ($text !~ /^(?:\xff\xfe|\xfe\xff)/
+            || !eval { Encode::decode('UTF-16', $text,
+                         Encode::FB_CROAK | Encode::LEAVE_SRC); 1 })) {
+      $declared = 'us-ascii';
+    }
     $character_semantics = 1;  # $text will be in characters
-    $text = _normalize($text, $self->{charset}, 1); # bytes to chars
+    $text = _normalize($text, $declared, 1); # bytes to chars
   } elsif ($charset =~ /^(?:US-ASCII|UTF-8)\z/i) {
     if ($text !~ tr/\x00-\x7F//c) {
       # all-ASCII, keep as octets (utf8 flag off)
