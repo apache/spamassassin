@@ -2247,10 +2247,10 @@ sub _do_http {
       }
       return unless defined $rcode;
       $location = $newurl;
-      $pms->{"redir_url_$rcode"} = 1
-        unless _is_https_upgrade($uri, Mail::SpamAssassin::URI->new($newurl));
-      $self->cache_add($redir_url, $rcode);
       if($rcode !~ /^30[12]/) {
+        $pms->{"redir_url_$rcode"} = 1
+          unless _is_https_upgrade($uri, Mail::SpamAssassin::URI->new($newurl));
+        $self->cache_add($redir_url, $rcode);
         return;
       }
     } else {
@@ -2269,55 +2269,48 @@ sub _do_http {
       }
       return if not defined $response;
 
-      my $http_equiv = 0;
       if (!$response->is_redirect) {
         dbg("URL is not a redirect: $redir_url = ".$response->status_line);
         my $rcode = $response->code;
         if ($rcode =~ /^\d{3}$/) {
           if($rcode eq 500) {
-	    my $cw = $response->header('Client-Warning');
-	    if(defined $cw and $cw eq 'Internal response') {
-	      # LWP synthesized this 500 rather than receiving it from the
-	      # server, the reason may be a connection timeout, a DNS failure,
-	      # an oversized header, etc.  Report what it actually said.
-	      dbg("Client error checking $redir_url: ".$response->status_line);
-	    }
+            my $cw = $response->header('Client-Warning');
+            if(defined $cw and $cw eq 'Internal response') {
+              # LWP synthesized this 500 rather than receiving it from the
+              # server, the reason may be a connection timeout, a DNS failure,
+              # an oversized header, etc.  Report what it actually said.
+              dbg("Client error checking $redir_url: ".$response->status_line);
+              $rcode = undef;
+            }
           } elsif($rcode eq 200) {
-	    if((defined $response->content) and ($response->content =~ /http-equiv=["']?refresh["']?.{1,64}?content=["']?(\d+);\s+url=["']?((?:https?:\/\/)?[^"'\\]+(?:\/[^"'\\]{8,256})?)["']?/is)) {
-	      $http_equiv = 1;
-	      my $delay = $1;
-	      $location = $2;
-	      if($delay eq 0) {
-	        $rcode = 301;
-	      } elsif ($delay > 0) {
-	        $rcode = 302;
-	      }
-	      dbg("Found a meta http-equiv redirector, changing http response code from " . $response->code . " to $rcode");
-	    }
-	  } else {
+            if((defined $response->content) and ($response->content =~ /http-equiv=["']?refresh["']?.{1,64}?content=["']?(\d+);\s+url=["']?((?:https?:\/\/)?[^"'\\]+(?:\/[^"'\\]{8,256})?)["']?/is)) {
+              my $delay = $1;
+              $location = $2;
+              dbg("Found a meta http-equiv redirector with delay $delay");
+              $rcode = undef;
+            }
+          }
+          if(defined $rcode and !defined $location) {
             $pms->{"redir_url_$rcode"} = 1;
             $self->cache_add($redir_url, $rcode);
           }
         }
-        if($rcode !~ /^30[12]/) {
-          return;
-        }
       }
-
-      if((exists $response->headers->{location}) or $http_equiv) {
-        $location = $response->headers->{location} if not $http_equiv;
-        if($redir_url ne $location) {
-          if ($conf->{url_redirector_loginfo}) {
-            info("found $redir_url => $location");
-          } else {
-            dbg("found $redir_url => $location");
-          }
-        }
+      else {
+        $location = $response->headers->{location};
       }
     }
   }
 
   return unless defined $location;
+
+  if($redir_url ne $location) {
+    if ($conf->{url_redirector_loginfo}) {
+      info("found $redir_url => $location");
+    } else {
+      dbg("found $redir_url => $location");
+    }
+  }
 
   $self->cache_add($redir_url, $location);
 
@@ -2435,44 +2428,45 @@ sub _walk_redirects {
     }
 
     my $location = $self->_do_http($u, $rentry->{method}, $pms);
-    return unless defined $location;
 
-    # Compare both sides as the form that was actually requested -- host
-    # canonicalized, userinfo and fragment excluded: _do_http fetched that
-    # form, and a server may still echo a fragment (or the userinfo) back in
-    # Location. Two URIs that differ only there are the same request. $u fetched
-    # successfully so its http_url is defined; a Location that has none is
-    # simply not the same request.
-    my $loc_uri = Mail::SpamAssassin::URI->new($location);
-    my $loc_http_url = $loc_uri->http_url;
-    if (defined $loc_http_url && $u->http_url eq $loc_http_url) {
-      dbg("URL redirects to itself");
-      $pms->{redir_url_loop} = 1;
-      return;
+    if (defined $location) {
+      # Compare both sides as the form that was actually requested -- host
+      # canonicalized, userinfo and fragment excluded: _do_http fetched that
+      # form, and a server may still echo a fragment (or the userinfo) back in
+      # Location. Two URIs that differ only there are the same request. $u fetched
+      # successfully so its http_url is defined; a Location that has none is
+      # simply not the same request.
+      my $loc_uri = Mail::SpamAssassin::URI->new($location);
+      my $loc_http_url = $loc_uri->http_url;
+      if (defined $loc_http_url && $u->http_url eq $loc_http_url) {
+        dbg("URL redirects to itself");
+        $pms->{redir_url_loop} = 1;
+        return;
+      }
+
+      my $loc_host = $loc_uri->host;
+
+      # A plain http->https upgrade on the same host is not a meaningful redirect
+      # just follow it at the same depth so it doesn't count toward redir_url_valid/chained or trip
+      # redir_url_chained_domain when the https URL re-matches the same
+      # url_redirector entry.
+      if (_is_https_upgrade($u, $loc_uri)
+          && !$been_here->{"schemeupgrade:$host"}++)
+      {
+        dbg("http->https upgrade on same host $host, not counting as a redirect: $uri => $location");
+        return $self->_walk_redirects($loc_uri, $src_info, $pms, $depth, $been_here);
+      }
+
+      if (defined $loc_host && exists $conf->{url_skip_redirect_to}->{$loc_host}) {
+        dbg("Stopping redirect chain: destination domain $loc_host is in url_skip_redirect_to ($location)");
+        return;
+      }
+
+      _add_redirect_uri($pms, $location, $src_info);
+      $pms->{redir_url_valid} = 1;
+
+      return $self->_walk_redirects($loc_uri, $src_info, $pms, $depth + 1, $been_here);
     }
-
-    my $loc_host = $loc_uri->host;
-
-    # A plain http->https upgrade on the same host is not a meaningful redirect
-    # just follow it at the same depth so it doesn't count toward redir_url_valid/chained or trip
-    # redir_url_chained_domain when the https URL re-matches the same
-    # url_redirector entry.
-    if (_is_https_upgrade($u, $loc_uri)
-        && !$been_here->{"schemeupgrade:$host"}++)
-    {
-      dbg("http->https upgrade on same host $host, not counting as a redirect: $uri => $location");
-      return $self->_walk_redirects($loc_uri, $src_info, $pms, $depth, $been_here);
-    }
-
-    if (defined $loc_host && exists $conf->{url_skip_redirect_to}->{$loc_host}) {
-      dbg("Stopping redirect chain: destination domain $loc_host is in url_skip_redirect_to ($location)");
-      return;
-    }
-
-    _add_redirect_uri($pms, $location, $src_info);
-    $pms->{redir_url_valid} = 1;
-
-    return $self->_walk_redirects($loc_uri, $src_info, $pms, $depth + 1, $been_here);
   }
 
   if (my $embedded = _extract_embedded_uri($u, $conf)) {
