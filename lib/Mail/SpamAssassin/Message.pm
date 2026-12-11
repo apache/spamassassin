@@ -1250,7 +1250,9 @@ sub _parse_multipart {
         # a nested multipart with our boundary (bug 7358), or with one that
         # starts with ours
         if (defined $boundary) {
-          my (undef, $nested_bound) = _content_type($part_msg);
+          my ($nested_type, $nested_bound) = _content_type($part_msg);
+          # a part of another type is not a nested multipart, whatever its boundary
+          undef $nested_bound  if $nested_type !~ m{^multipart/};
           if (defined $nested_bound && $nested_bound eq $boundary) {
             $nested_boundary = 1;
           } elsif (defined $nested_bound && $boundary ne ''
