@@ -155,10 +155,36 @@ my @embedded = (
     'bare hyphenated label (redirect=) is NOT an embedded uri' ],
 );
 
+# A Location resolved against the URL that was requested, as a browser does.
+my $loc_base = 'https://redir.example/dir/abc?x=1';
+my @locations = (
+  [ 'https://target.example/p',  'https://target.example/p', 'absolute Location is kept' ],
+  [ '//target.example/p',        'https://target.example/p', 'scheme-relative Location leads to another host' ],
+  [ '/\\target.example/p',       'https://target.example/p', 'slash-backslash leads to another host' ],
+  [ '\\\\target.example/p',      'https://target.example/p', 'double backslash leads to another host' ],
+  [ "/\t/target.example/p",      'https://target.example/p', 'a tab inside the Location is dropped' ],
+  [ 'https:\\\\target.example/p','https://target.example/p', 'backslashes after the scheme read as slashes' ],
+  [ ' https://target.example/p ','https://target.example/p', 'surrounding spaces are dropped' ],
+  [ '/p?u=\\x',                  'https://redir.example/p?u=%5Cx', 'a backslash in the query stays in the query' ],
+  [ 'next',                      'https://redir.example/dir/next', 'path-relative Location replaces the last segment' ],
+  [ '../up',                     'https://redir.example/up', 'dot segments are resolved' ],
+  [ '?y=2',                      'https://redir.example/dir/abc?y=2', 'query-only Location keeps the path' ],
+  [ 'javascript:alert(1)',       undef, 'javascript: target is not followed' ],
+  [ 'mailto:a@target.example',   undef, 'mailto: target is not followed' ],
+  [ 'https:',                    undef, 'a target without a host is not followed' ],
+);
+
 # +3 wrapper-param checks, +6 clear_url_redirector checks, +4 restore checks,
 # +2 is_admin checks, +3 user preferences checks,
 # +13 url_redirector_selenium_resource checks
-plan tests => scalar(@cases) + scalar(@embedded) + 3 + 6 + 4 + 2 + 3 + 13;
+plan tests => scalar(@cases) + scalar(@embedded) + scalar(@locations)
+  + 3 + 6 + 4 + 2 + 3 + 13;
+
+for my $c (@locations) {
+  my ($loc, $expect, $desc) = @$c;
+  is(Mail::SpamAssassin::Plugin::Redirectors::_resolve_location($loc, $loc_base),
+     $expect, $desc);
+}
 
 for my $c (@cases) {
   my ($uri, $expect_method, $desc) = @$c;
