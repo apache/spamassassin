@@ -307,11 +307,18 @@ sub new {
 	    $key = substr($key, 0, MAX_HEADER_KEY_LENGTH);
 	    $self->{'truncated_header'} = 1;
 	  }
+	  my $long_ct;
 	  if (length($value) > MAX_HEADER_VALUE_LENGTH) {
+	    # as in _part_header
+	    $long_ct = [ map { defined $_ ? substr($_, 0, MAX_HEADER_VALUE_LENGTH) : $_ }
+	                 Mail::SpamAssassin::Util::parse_content_type($value) ]
+	      if lc $key eq 'content-type';
 	    $value = substr($value, 0, MAX_HEADER_VALUE_LENGTH);
 	    $self->{'truncated_header'} = 1;
+	    $self->{'mime_header_truncated'} = 1  if $key =~ /^Content-/i;
 	  }
-          $self->header($key, $value);
+          $self->{'long_content_type'} = $long_ct
+            if defined $self->header($key, $value) && lc $key eq 'content-type';
         }
       }
 
@@ -395,7 +402,7 @@ sub new {
 
   # Figure out the boundary
   my ($boundary);
-  ($self->{'type'}, $boundary) = Mail::SpamAssassin::Util::parse_content_type($self->header('content-type'));
+  ($self->{'type'}, $boundary) = _content_type($self);
   dbg("message: main message type: ".$self->{'type'});
 
 #  dbg("message: \$message[0]: \"" . $message[0] . "\"");
@@ -931,6 +938,8 @@ sub parse_body {
 
 	  # Add the new message to the current node
           $msg->add_body_part($msg_obj);
+	  $self->{'mime_header_truncated'} = 1
+	    if $msg_obj->{'mime_header_truncated'};
 
 	  # now this is the sneaky bit ... steal the sub-message's parse_queue
 	  # and add it to ours.  then we'll handle the sub-message in our
@@ -971,11 +980,27 @@ sub _part_header {
     $key = substr($key, 0, MAX_HEADER_KEY_LENGTH);
     $self->{'truncated_header'} = 1;
   }
+  my $long_ct;
   if (defined $value && length($value) > MAX_HEADER_VALUE_LENGTH) {
+    # the type, boundary and charset are read from the whole value, so
+    # that the cut does not hide them
+    $long_ct = [ map { defined $_ ? substr($_, 0, MAX_HEADER_VALUE_LENGTH) : $_ }
+                 Mail::SpamAssassin::Util::parse_content_type($value) ]
+      if lc $key eq 'content-type';
     $value = substr($value, 0, MAX_HEADER_VALUE_LENGTH);
     $self->{'truncated_header'} = 1;
+    # rules do not see what is cut off
+    $self->{'mime_header_truncated'} = 1  if $key =~ /^Content-/i;
   }
-  $part_msg->header($key, $value);
+  $part_msg->{'long_content_type'} = $long_ct
+    if defined $part_msg->header($key, $value) && lc $key eq 'content-type';
+}
+
+# parse_content_type() of a part's Content-Type field
+sub _content_type {
+  my ($msg) = @_;
+  return @{$msg->{'long_content_type'}} if $msg->{'long_content_type'};
+  return Mail::SpamAssassin::Util::parse_content_type($msg->header('content-type'));
 }
 
 =item _parse_multipart()
@@ -1149,7 +1174,7 @@ sub _parse_multipart {
       }
 
       ($part_msg->{'type'}, my $p_boundary, undef, undef, my $ct_was_missing) =
-          Mail::SpamAssassin::Util::parse_content_type($part_msg->header('content-type'));
+          _content_type($part_msg);
 
       # a MIME part hit the header field cap: make it visible to rules
       # (check_msg_parse_flags looks at the message, not at the part)
@@ -1225,7 +1250,7 @@ sub _parse_multipart {
         # a nested multipart with our boundary (bug 7358), or with one that
         # starts with ours
         if (defined $boundary) {
-          my (undef, $nested_bound) = Mail::SpamAssassin::Util::parse_content_type($part_msg->header('content-type'));
+          my (undef, $nested_bound) = _content_type($part_msg);
           if (defined $nested_bound && $nested_bound eq $boundary) {
             $nested_boundary = 1;
           } elsif (defined $nested_bound && $boundary ne ''
@@ -1294,7 +1319,7 @@ sub _parse_normal {
   dbg("message: parsing normal part");
 
   # 0: content-type, 1: boundary, 2: charset, 3: filename 4: ct_missing
-  my @ct = Mail::SpamAssassin::Util::parse_content_type($msg->header('content-type'));
+  my @ct = _content_type($msg);
 
   # multipart sections are required to have a boundary set ...  If this
   # one doesn't, assume it's malformed and revert to text/plain
