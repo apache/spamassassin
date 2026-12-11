@@ -183,7 +183,7 @@ subtest 'detect_utf16: not UTF-16 -> undef' => sub {
   }
 };
 
-# --- detect_utf16 examines only the first 1024 bytes ------------------------
+# --- the NUL test examines only the first 1024 bytes ------------------------
 subtest 'detect_utf16: only the first 1024 bytes count' => sub {
   plan tests => 2;
   my $late = ('a' x 1100) . Encode::encode('UTF-16LE', $sample x 20);
@@ -205,10 +205,11 @@ subtest '_normalize(undef charset) leaves text with a stray NUL unchanged' => su
 };
 
 # --- declared UTF-16 with no evidence: trust the label ----------------------
-# With no BOM and no NUL pattern (CJK), detect_utf16() returns undef, so the
-# declared byte order is used -- big-endian for a plain "UTF-16" (RFC 2781).
+# With no BOM, no spaces and no NUL pattern (CJK), detect_utf16() returns
+# undef, so the declared byte order is used -- big-endian for a plain "UTF-16"
+# (RFC 2781).
 subtest '_normalize: declared UTF-16 label used when there is no evidence' => sub {
-  plan tests => 4;
+  plan tests => 3;
   my $want = Encode::encode('UTF-8', $cjk);
   is(Mail::SpamAssassin::Message::Node::_normalize(
        Encode::encode('UTF-16LE', $cjk), 'UTF-16LE', 0, 0), $want,
@@ -219,28 +220,35 @@ subtest '_normalize: declared UTF-16 label used when there is no evidence' => su
   is(Mail::SpamAssassin::Message::Node::_normalize(
        Encode::encode('UTF-16BE', $cjk), 'UTF-16', 0, 0), $want,
      'plain UTF-16 label defaults to big-endian');
+};
+
+# --- declared UTF-16 with evidence: the evidence wins over the label ---------
+# For declared UTF-16 the byte order with more spaces is tried before the NUL
+# pattern, so the NUL case has text with no spaces.
+subtest '_normalize: BOM, spaces or NUL pattern wins over the declared byte order' => sub {
+  plan tests => 4;
+  is(Mail::SpamAssassin::Message::Node::_normalize($be_bom, 'UTF-16LE', 0, 0),
+     $sample, 'BOM overrides a UTF-16LE label on big-endian data');
+  is(Mail::SpamAssassin::Message::Node::_normalize($le_nobom, 'UTF-16BE', 0, 0),
+     $sample, 'spaces or NUL pattern overrides a UTF-16BE label on little-endian data');
   my $spaced = "\x{4e16}\x{754c}\x{4f60}\x{597d} " x 20;
   is(Mail::SpamAssassin::Message::Node::_normalize(
        Encode::encode('UTF-16LE', $spaced), 'UTF-16', 0, 0),
      Encode::encode('UTF-8', $spaced),
-     'plain UTF-16 label: the byte order of the spaces is used');
-};
-
-# --- declared UTF-16 with evidence: the evidence wins over the label ---------
-subtest '_normalize: BOM or NUL pattern wins over the declared byte order' => sub {
-  plan tests => 2;
-  is(Mail::SpamAssassin::Message::Node::_normalize($be_bom, 'UTF-16LE', 0, 0),
-     $sample, 'BOM overrides a UTF-16LE label on big-endian data');
-  is(Mail::SpamAssassin::Message::Node::_normalize($le_nobom, 'UTF-16BE', 0, 0),
-     $sample, 'NUL pattern overrides a UTF-16BE label on little-endian data');
+     'spaces override the big-endian default of a plain UTF-16 label');
+  (my $nospace = $sample) =~ tr/ /_/;
+  is(Mail::SpamAssassin::Message::Node::_normalize(
+       Encode::encode('UTF-16LE', $nospace), 'UTF-16BE', 0, 0),
+     $nospace, 'NUL pattern overrides a UTF-16BE label on little-endian data');
 };
 
 # --- a lone surrogate does not stop a detected UTF-16 decode ----------------
 # JavaScript strings are UTF-16 code units, so obfuscated script can split a
 # surrogate pair across two string literals, leaving lone surrogates in the
-# file.  When a BOM or the NUL pattern shows the data is UTF-16, it is decoded
-# leniently (the lone surrogate becomes U+FFFD) rather than rejected outright.
-# With only a declared charset as evidence the decode stays strict.
+# file.  When a BOM, the spaces (declared UTF-16 only) or the NUL pattern shows
+# the data is UTF-16, it is decoded leniently (the lone surrogate becomes
+# U+FFFD) rather than rejected outright.  With only a declared charset as
+# evidence the decode stays strict.
 subtest '_normalize: lone surrogate in detected UTF-16' => sub {
   plan tests => 5;
   my $js = Encode::encode('UTF-16LE', "var a = \"x\";\n" x 40)
@@ -257,5 +265,5 @@ subtest '_normalize: lone surrogate in detected UTF-16' => sub {
   my $cjk_lone = Encode::encode('UTF-16LE', $cjk) . "\x3e\xd8";
   my $out = Mail::SpamAssassin::Message::Node::_normalize($cjk_lone, 'UTF-16LE', 0, 0);
   ok(index($out, Encode::encode('UTF-8', $cjk)) < 0,
-     'declared UTF-16LE with no BOM or NUL pattern is still decoded strictly');
+     'declared UTF-16LE with no BOM, spaces or NUL pattern is still decoded strictly');
 };
