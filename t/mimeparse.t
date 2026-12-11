@@ -7,7 +7,7 @@ sa_t_init("mimeparse");
 
 use strict;
 
-use Test::More tests => 33;
+use Test::More tests => 37;
 use Mail::SpamAssassin;
 use Digest::SHA qw(sha1_hex);
 
@@ -161,3 +161,45 @@ $mail = $sa->parse(\@msg);
 $subject = $mail->get_header("Subject");
 $mail->finish();
 ok($subject eq "a b mem_brain =?  invalid ?=\n");
+
+# Bug 8627: an inline text/html part whose name has a mapped
+# extension (e.g. foo.pdf) must keep its declared type, not be remapped
+# to the extension's type.
+{
+  my $node = bless {
+    'type' => 'text/html',
+    'name' => 'foo.pdf',
+  }, 'Mail::SpamAssassin::Message::Node';
+  ok($node->effective_type() eq 'text/html');
+}
+
+# An attachment is not displayed inline, so the mapped extension wins
+# over the declared text type.
+{
+  my $node = bless {
+    'type' => 'text/plain',
+    'name' => 'foo.pdf',
+    'disposition' => 'attachment',
+  }, 'Mail::SpamAssassin::Message::Node';
+  ok($node->effective_type() eq 'application/pdf');
+}
+
+# Mirror of the attachment case: an inline text/plain part keeps its
+# declared type regardless of the name's extension.
+{
+  my $node = bless {
+    'type' => 'text/plain',
+    'name' => 'foo.pdf',
+  }, 'Mail::SpamAssassin::Message::Node';
+  ok($node->effective_type() eq 'text/plain');
+}
+
+# A non-text declared type is never displayed inline, so even without an
+# attachment disposition the mapped extension wins.
+{
+  my $node = bless {
+    'type' => 'application/octet-stream',
+    'name' => 'foo.pdf',
+  }, 'Mail::SpamAssassin::Message::Node';
+  ok($node->effective_type() eq 'application/pdf');
+}

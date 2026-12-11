@@ -911,7 +911,11 @@ sub effective_type {
     my $name = $self->{'name'} // '';
     my $ext;
     $ext = lc $1 if $name =~ /\.([^.]+)$/;
-    if ( defined $ext && exists $file_type_map{$ext} ) {
+    # Text parts are always displayed inline unless declared as an attachment.
+    # Inline parts should use the declared type. Attachments should use the file extension.
+    if ( defined $ext && exists $file_type_map{$ext} &&
+         ( ($self->{'disposition'} // '') eq 'attachment' ||
+           canonical_type($self->{'type'} // '') !~ m{^text/(?:plain|html)\z} ) ) {
       $self->{'effective_type'} = $file_type_map{$ext};
     } else {
       $self->{'effective_type'} = canonical_type($self->{'type'});
