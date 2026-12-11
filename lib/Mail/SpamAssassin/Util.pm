@@ -1313,23 +1313,36 @@ sub decode_dns_question_entry {
 ###########################################################################
 
 # Encode keeps every charset name it looks up until the process ends,
-# so a message gets at most this many distinct names looked up.
+# so a message gets at most this many distinct names looked up.  Names
+# of a fixed set are not counted: Encode's own encoding names, its
+# spellings of the Unicode encodings, the registered MIME names.
 use constant MAX_CHARSET_NAMES => 16;
 use constant MAX_CHARSET_NAME_LENGTH => 40;  # RFC 2978
 my %charset_names;  # find_charset_encoding() results, by lowercased name
+my $charset_names_counted = 0;
+my %encode_names;  # Encode's own encoding names, lowercased
+my $unicode_names = qr/^(?:(?:unicode-1-1-)?utf[-_]?7|cp65000|iso-10646-1|
+                        utf[-_]?(?:16|32)(?:[-_]?[bl]e)?|ucs[-_]?[24][-_]?(?:[bl]e)?)\z/x;
 
 # Empty the find_charset_encoding() cache.  Mail::SpamAssassin::parse()
 # calls this for each message.
 sub clear_charset_names {
   %charset_names = ();
+  $charset_names_counted = 0;
 }
 
 # Encode::find_encoding() for a charset name declared in a message
 sub find_charset_encoding {
   my $name = lc $_[0];
+  $name =~ s/\s+//g;  # as Encode 2.43 and later do
   return $charset_names{$name} if exists $charset_names{$name};
+  %encode_names = map { lc($_) => 1 } Encode->encodings(':all')
+    if !%encode_names;
   if (length($name) > MAX_CHARSET_NAME_LENGTH ||
-      scalar(keys %charset_names) >= MAX_CHARSET_NAMES) {
+      (!$encode_names{$name} && $name !~ $unicode_names &&
+       !(Encode->can('find_mime_encoding') &&  # Encode 2.87
+         Encode::find_mime_encoding($name)) &&
+       $charset_names_counted++ >= MAX_CHARSET_NAMES)) {
     dbg("util: charset name not looked up: %s", $name);
     return;
   }
