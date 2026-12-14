@@ -20,6 +20,7 @@ use strict;
 use warnings FATAL => 'all';
 use Encode qw(find_encoding encode);
 
+use Mail::SpamAssassin::Constants qw(MAX_HEADER_VALUE_LENGTH);
 use Mail::SpamAssassin::Logger;
 use Mail::SpamAssassin::Util ();
 use Mail::SpamAssassin::Header;
@@ -189,7 +190,11 @@ sub _process_rfc2231 {
     foreach (keys %{$params}) {
         next unless $_ =~ m/^(.*)\*$/;
         my $key = $1;
-        next unless defined $params->{$_}->[0] and $params->{$_}->[0] =~ m/^$re_exvalue$/;
+        # a value longer than a header field's is not decoded: the time
+        # that takes grows with the square of the length
+        next unless defined $params->{$_}->[0] and
+            length($params->{$_}->[0]) <= MAX_HEADER_VALUE_LENGTH and
+            $params->{$_}->[0] =~ m/^$re_exvalue$/;
         my ($charset, $value) = ($1, $2);
         $value =~ s/%([0-9A-Fa-f]{2})/pack('C', hex($1))/eg;
         if (length $charset && $charset !~ /^(?:us-ascii|utf-8)$/i) {

@@ -2,7 +2,7 @@
 
 use lib '.'; use lib 't';
 use SATest; sa_t_init("rcvd_parser");
-use Test::More tests => 161;
+use Test::More tests => 170;
 use strict;
 
 # format is:
@@ -492,6 +492,37 @@ my %data = (
 
   'from helo.example.net (host.example.net [198.51.100.7] (may be forged)) by mx.example.org (8.18.2/8.18.2) with ESMTP id 5B1ATG2h1776104 for <user+Exim@example.org>; Tue, 1 Dec 2026 10:03:54 +0000' =>
   '[ ip=198.51.100.7 rdns=host.example.net helo=helo.example.net by=mx.example.org ident= envfrom= intl=0 id=5B1ATG2h1776104 auth= msa=0 ]',
+
+  # the word "authenticated" in an address is not the server's note
+  'from unknown (HELO mail.example.net) ([198.51.100.7]) (envelope-sender <authenticated@example.net>) by mx.example.org (qmail-ldap-1.03) with SMTP for <user@example.org>; 5 Dec 2026 08:00:00 -0000' =>
+  '[ ip=198.51.100.7 rdns= helo=mail.example.net by=mx.example.org ident= envfrom=authenticated@example.net intl=0 id= auth= msa=0 ]',
+
+  'from mail.example.net ([198.51.100.7]) by mx.example.org with esmtp (Exim 4.98.2) (envelope-from <authenticated@example.net>) id 1xYZgy-000000000zc-1iqj for byron@example.org; Sat, 05 Dec 2026 08:00:00 +0000' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=mail.example.net by=mx.example.org ident= envfrom=authenticated@example.net intl=0 id=1xYZgy-000000000zc-1iqj auth= msa=0 ]',
+
+  # a certificate name may be an attacker's text too
+  'from mail.example.net (mail.example.net [198.51.100.7]) (using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits) key-exchange x25519 server-signature RSA-PSS (2048 bits) server-digest SHA256 client-signature RSA-PSS (2048 bits) client-digest SHA256) (Client CN "a with ESMTPA b", Issuer "a with ESMTPA b" (not verified)) by mx.example.org (Postfix) with ESMTPS id C34AA15A2916 for <user@example.org>; Sat, 05 Dec 2026 13:20:23 +0000 (UTC)' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=mail.example.net by=mx.example.org ident= envfrom= intl=0 id=C34AA15A2916 auth= msa=0 ]',
+
+  'from mail.example.net (mail.example.net [198.51.100.7]) (using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits) key-exchange x25519 server-signature RSA-PSS (2048 bits) server-digest SHA256 client-signature RSA-PSS (2048 bits) client-digest SHA256) (Client CN "a (b (c) d) with local for <"e", Issuer "a (b (c) d) with local for <"e" (not verified)) by mx.example.org (Postfix) with ESMTPS id E36B515A291E for <user@example.org>; Sat, 05 Dec 2026 13:20:23 +0000 (UTC)' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=mail.example.net by=mx.example.org ident= envfrom= intl=0 id=E36B515A291E auth= msa=0 ]',
+
+  # a bracket inside angle brackets is a plain character
+  'from unknown (HELO mail.example.net) ([198.51.100.7]) (envelope-sender <a[b@example.net>) by mx.example.org (qmail-ldap-1.03) with SMTP for <user@example.org>; 5 Dec 2026 08:00:00 -0000' =>
+  '[ ip=198.51.100.7 rdns= helo=mail.example.net by=mx.example.org ident= envfrom=a!b@example.net intl=0 id= auth= msa=0 ]',
+
+  'from mail.example.net (HELO mail.example.net) by mx.example.org with ESMTP id 4F1A215F5D88 for <user@[198.51.100.9]>; 5 Dec 2026 08:00:00 -0000' =>
+  '[ unparseable ]',
+
+  # a name the client gave for itself is not one of the server's words
+  'from envelope-from=x[ (mail.example.net [198.51.100.7]) by mx.example.org (Postfix) with ESMTP id 867EE15F5D88 for <user@example.org>; Sat, 05 Dec 2026 20:27:43 +0000 (UTC)' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=envelope-from=x! by=mx.example.org ident= envfrom= intl=0 id=867EE15F5D88 auth= msa=0 ]',
+
+  'from for (mail.example.net [198.51.100.7]) by mx.example.org (8.18.1/8.18.1/Debian-6) with ESMTP id 6B5L65un004575 for <user@example.org>; Sat, 5 Dec 2026 21:06:05 GMT' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=for by=mx.example.org ident= envfrom= intl=0 id=6B5L65un004575 auth= msa=0 ]',
+
+  'from mail.example.net (for [198.51.100.7] (may be forged)) by mx.example.org (8.18.1/8.18.1/Debian-6) with ESMTP id 6B5L65un004577 for <user@example.org>; Sat, 5 Dec 2026 21:06:07 GMT' =>
+  '[ ip=198.51.100.7 rdns=for helo=mail.example.net by=mx.example.org ident= envfrom= intl=0 id=6B5L65un004577 auth= msa=0 ]',
 
   # after a backslash, a comment or a quote that isn't plain, the rest of the field is taken as the address
   'from mail.example.net ([198.51.100.7] helo=client.example.net) by mx.example.org with esmtp (Exim 4.98.2) (envelope-from <a\"x."y> with ESMTPA z"@example.net>) id 1xYaf0-0000000000S-3Hi2 for user@example.org; Wed, 02 Dec 2026 03:05:34 +0000' =>

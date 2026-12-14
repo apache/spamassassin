@@ -267,14 +267,23 @@ sub header {
     # in the pristine copy.  Fields that decide how the message is parsed
     # and scored (MIME structure, originator, subject...) are still stored
     # after the cap, a few of each.
+    my $replace;
     if (@{ $self->{'header_order'} || [] } >= MAX_HEADER_FIELDS) {
       $self->{'truncated_header'} = 1;
       $self->{'too_many_header_fields'} = 1;
-      return unless $ESSENTIAL_HEADERS{$key} &&
-        @{ $self->{'headers'}->{$key} || [] } < MAX_ESSENTIAL_HEADER_FIELDS;
+      return unless $ESSENTIAL_HEADERS{$key};
+      # past the limit for its name a field replaces the last one stored, so
+      # that the last field of a name is the same one as without the cap
+      $replace =
+        @{ $self->{'headers'}->{$key} || [] } >= MAX_ESSENTIAL_HEADER_FIELDS;
     }
 
-    push @{ $self->{'header_order'} }, $rawkey;
+    if ($replace) {
+      pop @{ $self->{'headers'}->{$key} };
+      pop @{ $self->{'raw_headers'}->{$key} };
+    } else {
+      push @{ $self->{'header_order'} }, $rawkey;
+    }
     if ( !exists $self->{'headers'}->{$key} ) {
       $self->{'headers'}->{$key} = [];
       $self->{'raw_headers'}->{$key} = [];
@@ -517,9 +526,20 @@ sub decode_and_normalize {
     # subroutine _normalize() to return Unicode text.  See Bug 7133
     #
     # Pass an undeclared charset through as undef, not us-ascii, so
-    # _normalize() can detect it (e.g. undeclared UTF-16).
+    # _normalize() can detect it (e.g. undeclared UTF-16).  Not for a
+    # text/plain or text/html part of the message without a byte order
+    # mark: a reader does not show that as UTF-16, so it is read as us-ascii.
+    # The same for one with a mark that is not valid UTF-16 to its end.
+    my $declared = $self->{charset};
+    if ((!defined $declared || $declared eq '') && !$self->{synthetic}
+        && $self->effective_type =~ m{^text/(?:plain|html)\z}
+        && ($text !~ /^(?:\xff\xfe|\xfe\xff)/
+            || !eval { Encode::decode('UTF-16', $text,
+                         Encode::FB_CROAK | Encode::LEAVE_SRC); 1 })) {
+      $declared = 'us-ascii';
+    }
     $character_semantics = 1;  # $text will be in characters
-    $text = _normalize($text, $self->{charset}, 1); # bytes to chars
+    $text = _normalize($text, $declared, 1); # bytes to chars
   } elsif ($charset =~ /^(?:US-ASCII|UTF-8)\z/i) {
     if ($text !~ tr/\x00-\x7F//c) {
       # all-ASCII, keep as octets (utf8 flag off)
@@ -552,12 +572,27 @@ sub decode_and_normalize {
 
 # Detect UTF-16 and its byte order.  Returns an Encode decoder -- UTF-16 when
 # there is a BOM (it consumes the BOM and takes the byte order from it), or
-# UTF-16LE / UTF-16BE when the NUL bytes show the byte order -- or undef when
-# the data does not look like UTF-16.  Only the first 1024 bytes are examined.
+# UTF-16LE / UTF-16BE when the spaces or the NUL bytes show the byte order --
+# or undef when the data does not look like UTF-16.  With a true second
+# argument (the charset is declared UTF-16), the byte order with more spaces
+# (U+0020) in the whole text is tried first.  The NUL test examines only the
+# first 1024 bytes.
 sub detect_utf16 {
 	if( $_[0] =~ /^(?:\xff\xfe|\xfe\xff)/ ) {
 		dbg( "message: detect_utf16: found BOM" );
 		return Encode::find_encoding("UTF-16");
+	}
+
+	# Text declared UTF-16: the byte order with more spaces in the whole
+	# text
+	if( $_[1] ) {
+		my( $le, $be ) = ( 0, 0 );
+		$le++ while $_[0] =~ /\G(?:..)*?\x20\x00/gs;
+		$be++ while $_[0] =~ /\G(?:..)*?\x00\x20/gs;
+		if( $le != $be ) {
+			dbg( "message: detect_utf16: UTF-16%s by its spaces", $le > $be ? 'LE' : 'BE' );
+			return Encode::find_encoding( $le > $be ? "UTF-16LE" : "UTF-16BE" );
+		}
 	}
 
 	# In UTF-16 text that is mostly ASCII, the high byte of each code unit is
@@ -673,23 +708,24 @@ sub _normalize {
 
   if ($charset_declared eq '' || $charset_declared =~ /^UTF[ -]?16/i) {
     # Undeclared, or declared UTF-16: raw UTF-16 is full of NUL bytes that no
-    # text rule can match.  A BOM or the NUL pattern found by detect_utf16()
-    # wins over the label, since spammers use UTF-16 without a BOM or declared
-    # byte order (https://bz.apache.org/SpamAssassin/show_bug.cgi?id=7252).
+    # text rule can match.  A BOM, the byte order of the spaces (declared
+    # UTF-16 only) or the NUL pattern found by detect_utf16() wins over the
+    # label
     # Failing that, a UTF-16 label is trusted: its byte order if it names one,
     # else big-endian (RFC 2781).  Undeclared text that is not UTF-16 is left
     # to the detection fallbacks below.
     #
-    # With a BOM or the NUL pattern the data is known to be UTF-16, so decode
-    # leniently: a lone surrogate (legal in a JavaScript string, e.g. a pair
-    # split across two string literals) becomes U+FFFD instead of failing the
-    # whole part.  A label alone is weaker evidence, so that decode stays strict.
+    # With a BOM, the spaces or the NUL pattern the data is known to be
+    # UTF-16, so decode leniently: a lone surrogate (legal in a JavaScript
+    # string, e.g. a pair split across two string literals) becomes U+FFFD
+    # instead of failing the whole part.  A label alone is weaker evidence, so
+    # that decode stays strict.
     #
     # The lenient check must be exactly FB_DEFAULT (0), without LEAVE_SRC:
     # Encode::Unicode before Encode 2.99 (e.g. core Encode of perl <= 5.28)
     # croaks on a malformed surrogate whenever check is non-zero, LEAVE_SRC
     # included.  With check 0 Encode never modifies the source anyway.
-    my $decoder = detect_utf16( $_[0] );
+    my $decoder = detect_utf16( $_[0], $charset_declared ne '' );
     my $check = Encode::FB_DEFAULT;
     if (!defined $decoder && $charset_declared ne '') {
       $decoder = Encode::find_encoding(
@@ -875,7 +911,11 @@ sub effective_type {
     my $name = $self->{'name'} // '';
     my $ext;
     $ext = lc $1 if $name =~ /\.([^.]+)$/;
-    if ( defined $ext && exists $file_type_map{$ext} ) {
+    # Text parts are always displayed inline unless declared as an attachment.
+    # Inline parts should use the declared type. Attachments should use the file extension.
+    if ( defined $ext && exists $file_type_map{$ext} &&
+         ( ($self->{'disposition'} // '') eq 'attachment' ||
+           canonical_type($self->{'type'} // '') !~ m{^text/(?:plain|html)\z} ) ) {
       $self->{'effective_type'} = $file_type_map{$ext};
     } else {
       $self->{'effective_type'} = canonical_type($self->{'type'});

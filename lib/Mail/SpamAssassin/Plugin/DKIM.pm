@@ -750,6 +750,20 @@ sub _dkim_load_modules {
 
 # ---------------------------------------------------------------------------
 
+# returns the domain of i= if it is a subdomain of d= (Bug 7831), otherwise d=
+sub _signature_domain {
+  my ($sig) = @_;
+  my $d = $sig->domain;
+  return  if !defined $d || $d !~ /^[^\x00-\x20\x7f]+\z/;  # not a domain name
+  $d = lc $d;
+  my $i = $sig->identity;
+  if (defined $i && $i =~ /\@([^\@\x00-\x20\x7f]+)\z/) {
+    my $id = lc $1;
+    return $id  if $id =~ /.\.\Q$d\E\z/s;
+  }
+  return $d;
+}
+
 sub _check_dkim_signed_by {
   my ($self, $pms, $must_be_valid, $must_be_author_domain_signature,
       $acceptable_domains_ref) = @_;
@@ -766,7 +780,7 @@ sub _check_dkim_signed_by {
       next if $minimum_key_bits && $sig->{_spamassassin_key_size} &&
               $sig->{_spamassassin_key_size} < $minimum_key_bits;
     }
-    my ($sdid) = (defined $sig->identity)? $sig->identity =~ /\@(\S+)/ : ($sig->domain);
+    my $sdid = _signature_domain($sig);
     next if !defined $sdid;  # a signature with a missing required tag 'd' or 'i' ?
     $sdid = lc $sdid;
     if ($must_be_author_domain_signature) {
@@ -939,11 +953,22 @@ sub _prefer_author_signatures {
 
   my @authors = map { lc } keys %{$pms->{dkim_author_domains} || {}};
   return $str  if !@authors;
-  my(@aligned, @other);
+  my(@d, %al);
   for my $i (@si) {
-    my $d = $f[$i] =~ /[;:\s]d[ \t\r\n]*=[ \t\r\n]*([^;\s]+)/i ? lc $1 : '';
-    my $al = $d ne '' && grep { $_ eq $d || substr($_, -length($d)-1) eq ".$d" } @authors;
-    push @{ $al ? \@aligned : \@other }, $f[$i];
+    push @d, $f[$i] =~ /[;:\s]d[ \t\r\n]*=[ \t\r\n]*([^;\s]+)/i ? lc $1 : '';
+    $al{$d[-1]} = 0;
+  }
+  for my $dom (@authors) {
+    $al{$dom} = 1  if exists $al{$dom};
+    my $pos = length($dom) > 256 ? length($dom) - 256 : 0;
+    while (($pos = index($dom, '.', $pos) + 1) > 0) {
+      my $parent = substr($dom, $pos);
+      $al{$parent} = 1  if exists $al{$parent};
+    }
+  }
+  my(@aligned, @other);
+  for my $n (0 .. $#si) {
+    push @{ $d[$n] ne '' && $al{$d[$n]} ? \@aligned : \@other }, $f[$si[$n]];
   }
   return $str  if !@aligned;
   dbg("dkim: %d signatures, more than dkim_max_signatures %d, verifying ".
@@ -1144,7 +1169,8 @@ sub _check_valid_signature {
       next if !defined $signature->selector || $signature->selector eq "";
 
       my($info, $valid, $expired);
-      $valid = $signature->result eq 'pass';
+      my $d = _signature_domain($signature);
+      $valid = defined $d && $signature->result eq 'pass';
       $info = $valid ? 'VALID' : 'FAILED';
       if ($valid && $signature->UNIVERSAL::can("check_expiration")) {
         $expired = !$signature->check_expiration;
@@ -1166,7 +1192,6 @@ sub _check_valid_signature {
       push(@valid_signatures, $signature)  if $valid && !$expired;
 
       # check if we have a potential Author Domain Signature, valid or not
-      my ($d) = (defined $signature->identity)? $signature->identity =~ /\@(\S+)/ : ($signature->domain);
       if (!defined $d) {
         # can be undefined on a broken signature with missing required tags
       } else {
@@ -1541,7 +1566,7 @@ sub _wlcheck_list {
       }
     }
 
-    my ($sdid) = (defined $signature->identity)? $signature->identity =~ /\@(\S+)/ : ($signature->domain);
+    my $sdid = _signature_domain($signature);
     $sdid = lc $sdid  if defined $sdid;
 
     my %tried_authors;

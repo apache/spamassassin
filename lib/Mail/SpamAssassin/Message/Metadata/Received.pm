@@ -331,14 +331,23 @@ sub parse_received_line {
   # get rid of invalid semicolon at the end of the header
   1 while s/\s?;$//;
 
+  # a certificate name may be an attacker's text: drop the comment Postfix
+  # writes it in, which has balanced parentheses and no backslash
+  s/ \(Client CN "(?:[^()]++|(\((?:[^()]++|(?1))*+\)))*+\)(?= by | \(Authenticated sender: )//;
+
   # an envelope address may be an attacker's text: make each one a single
   # token that the patterns below can't take for the server's own words.
-  # Servers read backslashes, comments and domain literals in an address
-  # in different ways. After one of those, or a quote that doesn't start a
-  # plain quoted string, the token runs to the end of the field.
+  # Servers read backslashes and comments in an address in different
+  # ways. After one of those, or a quote that doesn't start a plain quoted
+  # string, the token runs to the end of the field. Inside angle brackets
+  # "[" and "]" are plain characters. A word before an address without
+  # angle brackets is the server's own only as a whole word with a space
+  # after it. The first word after "from" is the client's name. Such an
+  # address doesn't start with a bracket. After a bracket inside it the
+  # token runs to the end of the field.
   my $uncertain = 0;
-  s{(?|(<)((?:[^<>"\\()\[\]]|"[^"\\<>()\[\];]*")*)((?:["\\()\[\]].*)?)
-      |((?i:\bfor\ |\benvelope-(?:from|sender)[\ =]|\breturn-path:?\ ?))(?=[^\s<])
+  s{(?|(<)((?:[^<>"\\()]|"[^"\\<>()\[\];]*")*)((?:["\\()].*)?)
+      |(?<![^\s(])(?<!^(?i:from)\ )((?i:for|envelope-(?:from|sender)|return-path:?)\ )(?=[^\s<\[\]])
         ((?:[^\s<>"\\()\[\];,]|"[^"\\<>()\[\];]*")*)((?:["\\(\[\]].*)?)
       |()("(?:[^"\\]|\\.)*")(?=[.@])())}{
     my ($pre, $addr) = ($1, $2.$3);
@@ -449,7 +458,7 @@ sub parse_received_line {
     $auth = $1;
   }
   # Sendmail, MDaemon, some webmail servers, and others
-  elsif (/authenticated/ && /^from (?>.*?(?:\](?: \([^)]*\))?\)|\)\]) )(?>.*?\()(?>.*?authenticated)(?>.*?\)).*? by/) {
+  elsif (/authenticated/ && /^from (?>.*?(?:\](?: \([^)]*\))?\)|\)\]) )(?>.*?\(authenticated\b)(?>.*?\)).*? by /) {
     $auth = 'Sendmail';
   }
   # workaround for GMX, which authenticates users but does not indicate it properly - # SMTP version
