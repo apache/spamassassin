@@ -1,4 +1,131 @@
 ------------------------------------------------------------------------
+r1941926 | sidney | 2026-12-12 22:12:17 +0000 (Sat, 12 Dec 2026) | 1 line
+ 
+ perlcritic test: exclude third-party InputOutput::RequireCheckedIOOpen 
+for now
+------------------------------------------------------------------------
+r1941890 | sidney | 2026-12-11 20:29:31 +0000 (Fri, 11 Dec 2026) | 1 line
+ 
+ Fix comment in test
+------------------------------------------------------------------------
+r1941885 | fkento | 2026-12-11 18:14:56 +0000 (Fri, 11 Dec 2026) | 1 line
+ 
+ Bug 8627: Inline parts should use the declared type. Attachments should 
+use the file extension
+------------------------------------------------------------------------
+r1941878 | gbechis | 2026-12-11 16:07:03 +0000 (Fri, 11 Dec 2026) | 2 
+lines
+ 
+ add a 2tld
+ 
+------------------------------------------------------------------------
+r1941877 | gbechis | 2026-12-11 15:15:13 +0000 (Fri, 11 Dec 2026) | 2 
+lines
+ 
+ add more AWS tlds
+ 
+------------------------------------------------------------------------
+r1941814 | sidney | 2026-12-11 03:07:32 +0000 (Fri, 11 Dec 2026) | 1 line
+ 
+ t/node_utf16.t: update comments and test names for the spaces test of 
+declared UTF-16, add a case where the NUL pattern overrides a declared 
+label
+------------------------------------------------------------------------
+r1941812 | sidney | 2026-12-11 02:46:20 +0000 (Fri, 11 Dec 2026) | 1 line
+ 
+ Util: count only unknown charset names toward the limit for a message
+------------------------------------------------------------------------
+r1941811 | sidney | 2026-12-11 02:42:06 +0000 (Fri, 11 Dec 2026) | 1 line
+ 
+ Message: test for a nested multipart with the same boundary only on 
+multipart parts
+------------------------------------------------------------------------
+r1941810 | sidney | 2026-12-11 02:35:44 +0000 (Fri, 11 Dec 2026) | 1 line
+ 
+ Message: read the type, boundary and charset of a part from the whole 
+Content-Type value, add MIMEHEADER_LIMIT_EXCEEDED
+------------------------------------------------------------------------
+r1941809 | sidney | 2026-12-11 02:34:29 +0000 (Fri, 11 Dec 2026) | 1 line
+ 
+ Message::Node: past the header field limit keep the last field of a name
+------------------------------------------------------------------------
+r1941808 | sidney | 2026-12-11 02:32:56 +0000 (Fri, 11 Dec 2026) | 1 line
+ 
+ Message::Node: read a text/plain or text/html part with no charset as 
+us-ascii unless it starts with a byte order mark and is valid UTF-16
+------------------------------------------------------------------------
+r1941805 | sidney | 2026-12-11 02:31:05 +0000 (Fri, 11 Dec 2026) | 1 line
+ 
+ Message::Node: for declared UTF-16 text, try the byte order with more 
+spaces first, as in 4.0.2
+------------------------------------------------------------------------
+r1941804 | sidney | 2026-12-11 02:25:45 +0000 (Fri, 11 Dec 2026) | 1 line
+ 
+ Archive handler: skip rar member names with *, end a timed-out unrar 
+with SIGKILL
+------------------------------------------------------------------------
+r1941803 | sidney | 2026-12-11 02:22:52 +0000 (Fri, 11 Dec 2026) | 1 line
+ 
+ AuthRes: read Authentication-Results fields raw, read a quoted local 
+part with its domain, use none of them for a message with an unusual 
+DKIM-Signature tag value
+------------------------------------------------------------------------
+r1941802 | billcole | 2026-12-11 02:21:30 +0000 (Fri, 11 Dec 2026) | 1 
+line
+ 
+ rule for honest robots
+------------------------------------------------------------------------
+r1941801 | sidney | 2026-12-11 02:19:18 +0000 (Fri, 11 Dec 2026) | 1 line
+ 
+ Received: read address keywords and "(authenticated" only where the 
+server writes them, drop Postfix's client certificate comment before 
+parsing
+------------------------------------------------------------------------
+r1941800 | sidney | 2026-12-11 02:14:14 +0000 (Fri, 11 Dec 2026) | 1 line
+ 
+ DKIM: find the author domain signatures in linear time
+------------------------------------------------------------------------
+r1941616 | sidney | 2026-12-08 11:34:19 +0000 (Tue, 08 Dec 2026) | 1 line
+ 
+ DKIM: use the domain of i= as the signing domain only when it is a 
+subdomain of d=
+------------------------------------------------------------------------
+r1941529 | sidney | 2026-12-06 21:14:55 +0000 (Sun, 06 Dec 2026) | 1 line
+ 
+ DMARC: apply a trusted ARC sealer's dmarc result only to the From domain 
+it names
+------------------------------------------------------------------------
+r1941528 | sidney | 2026-12-06 21:13:43 +0000 (Sun, 06 Dec 2026) | 1 line
+ 
+ Util: idn_to_ascii leaves a name with a NUL byte unconverted
+------------------------------------------------------------------------
+r1941527 | sidney | 2026-12-06 21:11:36 +0000 (Sun, 06 Dec 2026) | 1 line
+ 
+ SPF: take a reused Received-SPF result as being for the sender it names 
+only when that is a mailbox, reuse no Received-SPF field without an 
+external relay
+------------------------------------------------------------------------
+r1941243 | gbechis | 2026-12-04 07:44:07 +0000 (Fri, 04 Dec 2026) | 1 line
+ 
+ Copyright 2026
+------------------------------------------------------------------------
+r1941228 | gbechis | 2026-12-03 22:39:53 +0000 (Thu, 03 Dec 2026) | 2 
+lines
+ 
+ reword a comment, NeuralNetwork is used in productions since several 
+months and it's no more experimental
+ 
+------------------------------------------------------------------------
+r1941183 | gbechis | 2026-12-03 10:37:22 +0000 (Thu, 03 Dec 2026) | 2 
+lines
+ 
+ Apache SpamAssassin 4.0.3-rc4 released
+ 
+------------------------------------------------------------------------
+r1941181 | gbechis | 2026-12-03 10:23:22 +0000 (Thu, 03 Dec 2026) | 1 line
+ 
+ preparing to release 4.0.3-rc4
+------------------------------------------------------------------------
 r1941170 | gbechis | 2026-12-03 07:38:58 +0000 (Thu, 03 Dec 2026) | 2 
 lines
  
