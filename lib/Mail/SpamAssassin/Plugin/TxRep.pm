@@ -1549,7 +1549,7 @@ sub check_senders_reputation {
         $delta = $self->{conf}->{txrep_max_score};
       }
       my $rulename = $pms->get_current_eval_rule_name();
-      $pms->got_hit($rulename, "TXREP: ", ruletype => 'eval', score => sprintf("%0.3f", $delta));
+      $pms->got_hit($rulename, "TXREP: ", ruletype => 'eval', score => sprintf("%0.3f", $delta)) if defined $rulename;
     }
     $msgscore += $delta;
     if (defined $pms->{score}) {
