@@ -2,7 +2,7 @@
 
 use lib '.'; use lib 't';
 use SATest; sa_t_init("rcvd_parser");
-use Test::More tests => 170;
+use Test::More tests => 173;
 use strict;
 
 # format is:
@@ -249,6 +249,15 @@ my %data = (
 
   'from unknown (HELO [81.64.159.45]) ([81.64.159.45]) (envelope-sender <xyz@example.org>) by 212.198.2.120 (qmail-ldap-1.03) with SMTP for <zyx@somewhere.net>; 28 Nov 2003 20:44:45 -0000' =>
   '[ ip=81.64.159.45 rdns= helo=!81.64.159.45! by=212.198.2.120 ident= envfrom=xyz@example.org id= auth= msa=0 ]',
+
+  'from mta.example.net ([192.0.2.3]) (envelope-sender <esmtps@example.net>) by qmail-mta02 (qmail-qmail-1.0.0) with ESMTPS for <user@example.net>; 3 Mar 2021 17:42:22 -0000' =>
+  '[ ip=192.0.2.3 rdns=mta.example.net helo=mta.example.net by=qmail-mta02 ident= envfrom=esmtps@example.net id= auth= msa=0 ]',
+
+  'from mail.example.com ([192.0.2.119]) by esa.example.org with ESMTP/TLS/TLS_AES_256_GCM_SHA384; 08 Dec 2026 09:05:51 -0300' =>
+  '[ ip=192.0.2.119 rdns=mail.example.com helo=mail.example.com by=esa.example.org ident= envfrom= id= auth= msa=0 ]',
+
+  'from User ([192.0.2.80]) by mail.example.edu with ESMTP; Tue, 21 Jul 2009 15:48:27 -0400' =>
+  '[ ip=192.0.2.80 rdns= helo=User by=mail.example.edu ident= envfrom= id= auth= msa=0 ]',
 
   'from mx10.topofferz.net (HELO ) (69.6.60.10) by blazing.fooooo.org with SMTP; 3 Mar 2004 20:34:38 -0000' =>
   '[ ip=69.6.60.10 rdns=mx10.topofferz.net helo= by=blazing.fooooo.org ident= envfrom= id= auth= msa=0 ]',

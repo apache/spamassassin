@@ -810,7 +810,7 @@ sub parse_received_line {
     # "by local.system.domain.com" always appears
     #
     # Protocol can be different from "SMTP", i.e. "RC4-SHA encrypted SMTP" or "QMQP"
-    # qmail's reported protocol shouldn't be "ESMTP", so by allowing only "with (.* )(SMTP|QMQP)"
+    # qmail's reported protocol is normally not "ESMTP", so by allowing only "with (.* )(SMTP|QMQP)"
     # we should avoid matching on some sendmailish Received: lines that reports remote IP
     # between ([218.0.185.24]) like qmail-ldap does, but use "with ESMTP".
     #
@@ -824,9 +824,11 @@ sub parse_received_line {
     #
     # Received: from 211.245.85.228  (EHLO ) (211.245.85.228) by mta232.mail.scd.yahoo.com with SMTP; Sun, 25 Jan 2004 00:24:37 -0800
     #
-    # bug 4813: make sure that the line doesn't have " id " after the
+    # bug 4813, updated for bug 7886: make sure that the line doesn't have " id " after the
     # protocol since that's a sendmail line and not qmail ...
-    if (/^\S+( \((?:HELO|EHLO) \S*\))? \((\S+\@)?\[?${IP_ADDRESS}\]?\)( \(envelope-sender <\S+>\))? by \S+( \((?:[^()]|\([^()]*\))+\))* with (.* )?(SMTP|QMQP)(?! id )/ ) {
+    if (/^\S+( \((?:HELO|EHLO) \S*\))? \((\S+\@)?\[?${IP_ADDRESS}\]?\)( \(envelope-sender <\S+>\))? by \S+( \((?:[^()]|\([^()]*\))+\))* with (.* )?(SMTP|QMQP)(?! id )/ ||
+        /^\S+( \((?:HELO|EHLO) \S*\))? \((\S+\@)?\[?${IP_ADDRESS}\]?\)( \(envelope-sender <\S+>\))? by \S+ \(qmail[^()]*\) with ESMTP(?:S|A|SA)?\b(?! id )/ ||
+        /^\S+( \((?:HELO|EHLO) \S*\))? \(\[${IP_ADDRESS}\]\) by \S+ with ESMTP\/TLS\/[^\s;]+(?:;|$)/ ) {
        if (/^(\S+) \((?:HELO|EHLO) ([^ \(\)]*)\) \((\S*)\@\[?(${IP_ADDRESS})\]?\)( \(envelope-sender <\S+>\))? by (\S+)/) {
          $rdns = $1; $helo = $2; $ident = $3; $ip = $4; $by = $6;
        }
