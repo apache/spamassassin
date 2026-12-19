@@ -165,8 +165,9 @@ if (open(my $cfh, '<', '../spamc/config.h')) {
 }
 push @libs, '-lws2_32' if $^O eq 'MSWin32';
 
-my $build_status = untaint_system($cc, '-I', '../spamc', '-DHAVE_CONFIG_H',
-                                   '-o', $bin, $src, '../spamc/utils.c', @libs);
+# one string, so $cc is split into words as make splits $(CC)
+my $build_status = untaint_system(join(' ', $cc, '-I', '../spamc', '-DHAVE_CONFIG_H',
+                                   '-o', $bin, $src, '../spamc/utils.c', @libs));
 
 ok(($build_status == 0), "compile randomize_hosts test harness")
   or diag("build of $src failed (status=$build_status)");
