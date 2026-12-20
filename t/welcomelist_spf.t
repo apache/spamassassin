@@ -29,6 +29,7 @@ my $net_cfg = q{
   trusted_networks 65.214.43.158 64.142.3.173
   internal_networks 65.214.43.158 64.142.3.173
   always_trust_envelope_sender 1
+  dns_available no
 };
 
 tstprefs($net_cfg);

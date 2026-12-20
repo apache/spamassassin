@@ -22,7 +22,8 @@ use Test::More;
 #                             pdf2_is_encrypted_blank_pw; the parser decrypts it
 #                             transparently so the link is still found.
 #
-# The parser is pure Perl, so the metadata tests run everywhere.  The text
+# The parser is pure Perl, so the metadata tests run everywhere, except that
+# the encrypted PDF needs Crypt::Mode::CBC and Digest::SHA.  The text
 # extraction tests additionally need pdftotext; they are skipped (not failed)
 # when it is not installed.
 #
@@ -133,14 +134,18 @@ ok (sarun ("-L -t < data/nice/handler_pdf_octet", \&patterns_run_cb));
 ok_all_patterns();
 
 # --- Encrypted (blank password) PDF ----------------------------------------
-%patterns = (
-  ' 1.0 PDF_PRESENT ',   'pdf_present_enc',
-  ' 1.0 PDF_ENCRYPTED ', 'pdf_encrypted',
-  ' 1.0 PDF_BLANK_PW ',  'pdf_encrypted_blank_pw',
-  ' 1.0 PDF_GOOGLE ',    'pdf_uri_detail_enc',
-);
-ok (sarun ("-L -t < data/nice/handler_pdf_encrypted", \&patterns_run_cb));
-ok_all_patterns();
+SKIP: {
+  skip "encrypted PDF needs Crypt::Mode::CBC and Digest::SHA", 5
+    unless eval { require Crypt::Mode::CBC; require Digest::SHA; 1 };
+  %patterns = (
+    ' 1.0 PDF_PRESENT ',   'pdf_present_enc',
+    ' 1.0 PDF_ENCRYPTED ', 'pdf_encrypted',
+    ' 1.0 PDF_BLANK_PW ',  'pdf_encrypted_blank_pw',
+    ' 1.0 PDF_GOOGLE ',    'pdf_uri_detail_enc',
+  );
+  ok (sarun ("-L -t < data/nice/handler_pdf_encrypted", \&patterns_run_cb));
+  ok_all_patterns();
+}
 
 # --- Text extraction via pdftotext (only when the binary is available) ------
 # sample.pdf contains the text "PDFSENTINEL".  Confirm pdftotext output reaches
