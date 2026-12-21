@@ -434,11 +434,12 @@ sub parse_received_line {
   # UTF8SMTPA and UTF8LMTPA are covered by RFC 4954 and RFC 6531,
   # with ASMTP (Authenticated SMTP) is used by Earthlink, Exim 4.34, and others
   # with HTTP should only be authenticated webmail sessions
+  # with HTTP/1.1: some webmail servers add the protocol version, Bug 8359
   # with HTTPU is used by Communigate Pro with Pronto! webmail interface
   # with HTTPS is used by Horde adjusts the Received header to say "HTTPS" when
   # a connection is made over HTTPS
   # IANA registry: https://www.iana.org/assignments/mail-parameters/mail-parameters.xhtml
-  if (/ by / && / with .{0,64}((?:ES|L|UTF8S|UTF8L)MTPS?A|ASMTP|HTTP[SU]?)(?: |;|$)/i) {
+  if (/ by / && / with .{0,64}((?:ES|L|UTF8S|UTF8L)MTPS?A|ASMTP|HTTP[SU]?)(?:(?<=HTTP)\/\d(?:\.\d)?)?(?: |;|$)/i) {
     $auth = $1;
   }
 
@@ -516,6 +517,12 @@ sub parse_received_line {
       if(/(${IP_ADDRESS}) by (\S+) \(${IP_ADDRESS}\) with HTTP \(WebMailUI\)/) {
         $ip = $1; $by = $2; goto enough;
       }
+    }
+
+    # T-Online webmail, Bug 8359
+    # Received: from 198.51.100.7:58047 by cmpweb10.aul.t-online.de with HTTP/1.1 (Lisa V8-4-3-2.0 on API V5-57-2-0); Fri, 28 Nov 25 15:01:16 +0100
+    if (/^(${IP_ADDRESS}):\d+ by (\S+) with HTTP\//) {
+      $ip = $1; $by = $2; goto enough;
     }
 
     # catch MS-ish headers here

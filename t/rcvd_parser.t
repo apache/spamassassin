@@ -2,7 +2,7 @@
 
 use lib '.'; use lib 't';
 use SATest; sa_t_init("rcvd_parser");
-use Test::More tests => 175;
+use Test::More tests => 177;
 use strict;
 
 # format is:
@@ -475,6 +475,13 @@ my %data = (
   #Bug 7101
   'from [94.79.161.130] by 3capp-webde-bs01.dlan.cinetic.de (via HTTP); Tue, 11 Nov 2014 20:32:34 +0100' => 
   '[ ip=94.79.161.130 rdns= helo= by=3capp-webde-bs01.dlan.cinetic.de ident= envfrom= id= auth=HTTP msa=0 ]',
+
+  #Bug 8359
+  'from 198.51.100.7:58047 by cmpweb10.aul.t-online.de with HTTP/1.1 (Lisa V8-4-3-2.0 on API V5-57-2-0); Fri, 28 Nov 25 15:01:16 +0100' =>
+  '[ ip=198.51.100.7 rdns= helo= by=cmpweb10.aul.t-online.de ident= envfrom= id= auth=HTTP msa=0 ]',
+
+  '(from mas22.example.net [198.51.100.7]) by mas22.example.net (MOS 3.8.6-GA) with HTTP/1.1 id EXI76566 (AUTH user); Sat, 7 Feb 2009 20:42:15 +0200 (IST)' =>
+  '[ ip=198.51.100.7 rdns= helo= by=mas22.example.net ident= envfrom= id=EXI76566 auth=HTTP msa=0 ]',
 
   #Bug 7213
   'from mail1-backend.DDDD.com (LHLO mail2-backend.DDDD.com) (10.2.2.20) by mail3-backend.DDDD.com with LMTP; Thu, 18 Jun 2015 16:50:56 -0700 (PDT)' =>
