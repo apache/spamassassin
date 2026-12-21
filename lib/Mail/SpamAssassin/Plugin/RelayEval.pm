@@ -305,7 +305,7 @@ sub _check_for_forged_received {
              } @{$pms->{relays_untrusted}};
  
   for (my $i = 0; $i < $pms->{num_relays_untrusted}; $i++) {
-    next if (!defined $by[$i] || $by[$i] !~ /^\w+(?:[\w.-]+\.)+\w+$/);
+    next if (!defined $by[$i] || $by[$i] !~ /^\w[\w.-]+\.\w+$/);
 
     if (defined ($from[$i]) && defined($fromip[$i])) {
       if ($from[$i] =~ /^localhost(?:\.localdomain)?$/) {
@@ -329,7 +329,7 @@ sub _check_for_forged_received {
     # note: this code won't catch IP-address HELOs, but we already have
     # a separate rule for that anyway.
 
-    next unless ($by =~ /^\w+(?:[\w.-]+\.)+\w+$/);
+    next unless ($by =~ /^\w[\w.-]+\.\w+$/);
 
     my $fip = $fromip[$i];
 
@@ -354,7 +354,7 @@ sub _check_for_forged_received {
 
     my $prev = $from[$i-1];
     if (defined($prev) && $i > 0
-		&& $prev =~ /^\w+(?:[\w.-]+\.)+\w+$/
+		&& $prev =~ /^\w[\w.-]+\.\w+$/
 		&& $by ne $prev && !_helo_forgery_welcomelisted($by, $prev))
     {
       dbg2("eval: forged-HELO: mismatch on from: '$prev' != '$by'");
