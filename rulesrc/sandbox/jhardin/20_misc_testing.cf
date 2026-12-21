@@ -3269,13 +3269,13 @@ describe   EBAY_IMG_NOT_RCVD_EBAY      E-bay hosted image but message not from E
 tflags     EBAY_IMG_NOT_RCVD_EBAY      publish
 
 header     __HDR_RCVD_AMAZON           X-Spam-Relays-External =~ /\srdns=\S+\.amazon(?:ses)?\.com\s/
-header     __HDR_RCVD_AMAZON_HELO      X-Spam-Relays-External =~ /\srdns=\shelo=[^.]+\.smtp-out\.amazonses\.com\s/
+header     __HDR_RCVD_AMAZON_HELO      X-Spam-Relays-External =~ /\srdns=\shelo=(?:(?!\srdns=\shelo=[^.])[^.])+\.smtp-out\.amazonses\.com\s/
 uri        __URI_IMG_AMAZON            m,://[^/?]+\.(?:ssl-)?(?:images|media)-amazon\.com/.*\.(?:png|gif|jpe?g|webp)$,i
 uri        __URI_PRODUCT_AMAZON        m,://www\.amazon\.(?:com|co\.uk|[a-z][a-z])/dp/[a-z0-9]{10}/,i
 header     __FROM_NAME_AMAZONCOM       From:name =~ /\bamazon\.com\b/i
 
-header     __HDR_RCVD_OUTLOOK          X-Spam-Relays-External =~ /\srdns=[^.]+\.outbound\.protection\.outlook\.com\s/
-header     __HDR_RCVD_OUTLOOK_HELO     X-Spam-Relays-External =~ /\shelo=[^.]+\.outbound\.protection\.outlook\.com\s/
+header     __HDR_RCVD_OUTLOOK          X-Spam-Relays-External =~ /\srdns=(?:(?!\srdns=[^.])[^.])+\.outbound\.protection\.outlook\.com\s/
+header     __HDR_RCVD_OUTLOOK_HELO     X-Spam-Relays-External =~ /\shelo=(?:(?!\shelo=[^.])[^.])+\.outbound\.protection\.outlook\.com\s/
 
 # price alert site that leverages Amazon, avoid FPs
 header     __HDR_RCVD_KEEPA            X-Spam-Relays-External =~ /\srdns=\S+\.keepa\.com\s/

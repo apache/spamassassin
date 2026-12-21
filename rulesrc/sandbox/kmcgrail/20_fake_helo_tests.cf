@@ -30,7 +30,7 @@ header 		CK_HELO_DYNAMIC_SPLIT_IP 	X-Spam-Relays-Untrusted =~ /^[^\]]+helo=(?!(?
 describe 	CK_HELO_DYNAMIC_SPLIT_IP	Relay HELO'd using suspicious hostname (Split IP)
 score		CK_HELO_DYNAMIC_SPLIT_IP	1.5
 
-header 		CK_HELO_GENERIC   	X-Spam-Relays-Untrusted =~ /^[^\]]+helo=(?=\S*(?:pool|dyna|lease|dial|dip|static))\S*\d+[^\d\s]+\d+[^\]]+ auth= /i
+header 		CK_HELO_GENERIC   	X-Spam-Relays-Untrusted =~ /^[^\]](?:[^\]\s]*+\s)*?(?>[^\]\s]*?helo=)(?=\S*(?:pool|dyna|lease|dial|dip|static))(?:(?>\S*\d[^\d\s]+\d(?=\S))|\S*\d[^\d\s]+\d(?!\S))[^\]]+ auth= /i
 describe	CK_HELO_GENERIC		Relay used name indicative of a Dynamic Pool or Generic rPTR
 score		CK_HELO_GENERIC		0.25
 

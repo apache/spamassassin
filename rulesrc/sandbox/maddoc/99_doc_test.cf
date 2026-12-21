@@ -141,10 +141,10 @@ header  FSL_FAKE_HOTMAIL_RVCD   X-Spam-Relays-External =~ /mx[1234]\.hotmail\.co
 # header  FSL_HELO_HOME           X-Spam-Relays-External =~ /\bhelo=\S+\.home\b/i
 # score   FSL_HELO_HOME           0.001
 
-header  FSL_HELO_SETUP          X-Spam-Relays-External =~ /\bhelo=\S+\.setup\b/i
+header  FSL_HELO_SETUP          X-Spam-Relays-External =~ /\bhelo=(?:(?!\bhelo=(?!\.setup\b))\S)+\.setup\b/i
 # score   FSL_HELO_SETUP          0.001
 
-header  FSL_HELO_FIREWALL       X-Spam-Relays-External =~ /\bhelo=\S+\.firewall\b/i
+header  FSL_HELO_FIREWALL       X-Spam-Relays-External =~ /\bhelo=(?:(?!\bhelo=(?!\.firewall\b))\S)+\.firewall\b/i
 # score FSL_HELO_FIREWALL       0.001
 
 header  FSL_HELO_DEVICE         X-Spam-Relays-External =~ /\bhelo=(?:(?:dsl)?device|speedtouch)\.lan\b/i
