@@ -68,7 +68,7 @@ sub connect {
   my $server = $self->{server};
   if ($server =~ m{^/}) {
     $sock = IO::Socket::UNIX->new(
-              Peer => $server, Type => SOCK_STREAM);
+              Peer => $server, Type => SOCK_STREAM) or return;
   } elsif ($server =~ /^(?: \[ ([^\]]+) \] | ([^:]+) ) : ([^:]+) \z/xs) {
     $server = defined $1 ? $1 : $2;  my $port = $3;
     $sock = $io_socket_module_name->new(

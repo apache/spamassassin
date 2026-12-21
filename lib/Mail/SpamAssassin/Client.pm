@@ -497,7 +497,7 @@ sub _create_connection {
   my $remote;
 
   if ($self->{socketpath}) {
-    $remote = IO::Socket::UNIX->new( Peer => $self->{socketpath},
+    $remote = IO::Socket::UNIX->new( Peer => $self->{socketpath}, ## no critic (RequireCheckedIOOpen) - checked after the if/else
 				     Type => SOCK_STREAM,
 				     Timeout => $self->{timeout},
 				   );
