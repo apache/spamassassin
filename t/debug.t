@@ -19,7 +19,7 @@ my %facility = map( ($_, 1),
       timing TxRep uri uridnsbl util pdfinfo asn geodb FromNameSpoof
       PHISHTAG resourcelimits https_http_mismatch DMARC Redirectors ));
 
-my $fh = IO::File->new_tmpfile();
+my $fh = IO::File->new_tmpfile() or die "Cannot create temp file: $!";
 open(OLDERR, ">&STDERR");
 open(STDERR, ">&=".fileno($fh)) || die "Cannot reopen STDERR";
 
