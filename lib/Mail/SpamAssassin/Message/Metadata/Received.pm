@@ -48,7 +48,7 @@ use re 'taint';
 
 use Mail::SpamAssassin::Dns;
 use Mail::SpamAssassin::PerMsgStatus;
-use Mail::SpamAssassin::Constants qw(:ip);
+use Mail::SpamAssassin::Constants qw(:ip :sa);
 
 my $IP_ADDRESS = IP_ADDRESS;
 my $IP_PRIVATE = IP_PRIVATE;
@@ -147,6 +147,8 @@ sub parse_received_headers {
     $line =~ s/\n[ \t]+/ /gs;
 
     my $relay = $self->parse_received_line ($line);
+    # (check_msg_parse_flags looks at the message)
+    $msg->{relay_field_truncated} = 1 if $self->{relay_field_truncated};
     if (!defined $relay) {
       dbg("received-header: unparseable: $line");
       $self->{num_relays_unparseable}++;
@@ -1260,7 +1262,7 @@ sub parse_received_line {
         $envfrom =~ s/(?<!>)>*+\s*+$//gs;
         $envfrom =~ s/[\s\000\#\[\]\(\)\<\>\|]/!/gs;
       }
-      $self->{qmail_scanner_env_from} = $envfrom; # hack!
+      $self->{qmail_scanner_env_from} = $self->_limit_relay_field($envfrom); # hack!
       return 0;
     }
 
@@ -1434,6 +1436,12 @@ enough:
     $envfrom =~ s/(?<!>)>*+\s*+$//gs;
     $envfrom =~ s/$strip_chars/!/gs;
   }
+  # auth is built with spaces and parentheses
+  $id =~ s/$strip_chars/!/gs;
+  $auth =~ tr/[]/!/;
+
+  $_ = $self->_limit_relay_field($_)
+    foreach ($rdns, $helo, $by, $ident, $envfrom, $id, $auth);
 
   my $relay = {
     ip => $ip,
@@ -1469,6 +1477,16 @@ enough:
 
   # add it to an internal array so Eval tests can use it
   return $relay;
+}
+
+# cut a relay field to MAX_RELAY_FIELD_LENGTH bytes; a cut field ends in
+# "!", so that it can't be taken for a shorter name or address
+sub _limit_relay_field {
+  my ($self, $value) = @_;
+  return $value
+    unless defined $value && length($value) > MAX_RELAY_FIELD_LENGTH;
+  $self->{relay_field_truncated} = 1;
+  return substr($value, 0, MAX_RELAY_FIELD_LENGTH - 1) . '!';
 }
 
 sub make_relay_as_string {

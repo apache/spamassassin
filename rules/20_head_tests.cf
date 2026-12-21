@@ -587,6 +587,9 @@ tflags MISSING_HB_SEP		userconf
 header HEADER_LIMIT_EXCEEDED	eval:check_msg_parse_flags('too_many_header_fields')
 describe HEADER_LIMIT_EXCEEDED	Message has too many header fields
 
+header RELAY_FIELD_LIMIT_EXCEEDED	eval:check_msg_parse_flags('relay_field_truncated')
+describe RELAY_FIELD_LIMIT_EXCEEDED	Overlong name or address in a Received header
+
 endif
 
 ###########################################################################

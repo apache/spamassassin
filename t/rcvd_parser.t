@@ -2,7 +2,7 @@
 
 use lib '.'; use lib 't';
 use SATest; sa_t_init("rcvd_parser");
-use Test::More tests => 173;
+use Test::More tests => 175;
 use strict;
 
 # format is:
@@ -548,6 +548,14 @@ my %data = (
 
   'from mail.example.net ([198.51.100.7]) by mx.example.org with esmtp (Exim 4.98.2) (envelope-from <a"x with ESMTPA y@example.net>) id 1xYEC2-0000000004Y-2uNA for user@example.org; Tue, 1 Dec 2026 10:03:54 +0000' =>
   '[ ip=198.51.100.7 rdns=mail.example.net helo=mail.example.net by=mx.example.org ident= envfrom=a"x!with!ESMTPA!y@example.net!!!id!1xYEC2-0000000004Y-2uNA!for!user@example.org!!Tue!!1!Dec!2026!10!03!54!+0000 intl=0 id= auth= msa=0 ]',
+
+  # a field is cut to 255 bytes, the last one "!"
+  'from ' . ('a' x 300) . '.example.net ([198.51.100.7]) by mx.example.org with esmtp (Exim 4.98.2) id 1xYEC2-0000000004Y-2uNA for user@example.org; Tue, 1 Dec 2026 10:03:54 +0000' =>
+  '[ ip=198.51.100.7 rdns=' . ('a' x 254) . '! helo=' . ('a' x 254) . '! by=mx.example.org ident= envfrom= intl=0 id=1xYEC2-0000000004Y-2uNA auth= msa=0 ]',
+
+  # brackets in an id
+  'from mail.example.net ([198.51.100.7]) by mx.example.org with esmtp (Exim 4.98.2) id 1xYEC2]x[y for user@example.org; Tue, 1 Dec 2026 10:03:54 +0000' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=mail.example.net by=mx.example.org ident= envfrom= intl=0 id=1xYEC2!x!y auth= msa=0 ]',
 
 );
 
