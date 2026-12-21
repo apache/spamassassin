@@ -689,6 +689,7 @@ my $client;               # used for the client connection ...
 my $childlimit;           # max number of kids allowed
 my $timeout_tcp;          # socket timeout (connect->headers), 0=no timeout
 my $timeout_child;        # processing timeout (headers->finish), 0=no timeout
+my $got_sigalrm = 0;      # set by the signal handlers of both timeouts
 my $clients_per_child;    # number of clients each child should process
 my %children;             # current children
 my @children_exited;
@@ -1524,6 +1525,13 @@ sub spawn {
 
       $spamtest->call_plugins("spamd_child_post_connection_close");
 
+      # a child that reached a timeout serves no more connections
+      if ($got_sigalrm) {
+        warn("spamd: timeout, respawning child process after ".
+             ($i+1)." messages\n");
+        exit;           # so that the master spamd can respawn
+      }
+
       # if we changed UID during processing, change back!
       if ($setuid_to_user && ($> != $<) && ($> != ($< - 2**32))) {
         $> = $<;           # change eUID
@@ -1734,9 +1742,10 @@ sub accept_a_conn {
     my $ssl_info = '';
     if ($client->isa('IO::Socket::SSL')) {
       # handshake here, not in accept, so that timeout_tcp bounds it and a
-      # failure only closes this connection
+      # failure other than a timeout only closes this connection
       my $ok = eval {
         Mail::SpamAssassin::Util::trap_sigalrm_fully(sub {
+                              $got_sigalrm = 1;
                               die "tcp timeout\n";
                             });
         alarm $timeout_tcp if ($timeout_tcp);
@@ -1772,6 +1781,7 @@ sub accept_a_conn {
   local ($_);
   eval {
     Mail::SpamAssassin::Util::trap_sigalrm_fully(sub {
+                          $got_sigalrm = 1;
                           die "tcp timeout";
                         });
     alarm $timeout_tcp if ($timeout_tcp);
@@ -1809,6 +1819,7 @@ sub accept_a_conn {
     my %objs;
     eval {
       Mail::SpamAssassin::Util::trap_sigalrm_fully(sub {
+                          $got_sigalrm = 1;
                           die "child processing timeout";
                         });
       alarm $timeout_child if ($timeout_child);
@@ -1835,6 +1846,7 @@ sub accept_a_conn {
     my %objs;
     eval {
       Mail::SpamAssassin::Util::trap_sigalrm_fully(sub {
+						     $got_sigalrm = 1;
 						     die "child processing timeout";
 						   });
       alarm $timeout_child if ($timeout_child);
@@ -1870,6 +1882,7 @@ sub accept_a_conn {
     # the headers of a protocol 1.5 request are read under the socket timeout
     eval {
       Mail::SpamAssassin::Util::trap_sigalrm_fully(sub {
+                          $got_sigalrm = 1;
                           die "tcp timeout";
                         });
       alarm $timeout_tcp if ($timeout_tcp);
@@ -3978,14 +3991,16 @@ This option specifies the number of seconds to wait for the request line
 from a client (spamc) before closing the connection. The headers of a PING
 or SKIP request are read under the same timeout.  The minimum value is C<1>,
 the default value is C<30>, and a value of C<0> will disable socket
-timeouts completely.
+timeouts completely.  A child that reaches this timeout exits.  Spamd
+starts another child in its place.
 
 =item B<--timeout-child>=I<number>
 
 This option specifies the number of seconds to wait for a spamd child to
 read the rest of a request and process or check a message.  The minimum
 value is C<1>, the default value is C<300>, and a value of C<0> will
-disable child timeouts completely.
+disable child timeouts completely.  A child that reaches this timeout
+exits after the request.  Spamd starts another child in its place.
 
 =item B<-H> I<directory>, B<--helper-home-dir>=I<directory>
 

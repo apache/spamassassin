@@ -219,7 +219,7 @@ sub _quit_selenium_ua {
     (my $e = $err) =~ s/\s+/ /g;
     $e =~ s/ \z//;
     info("spamd child processing timeout reached while quitting the "
-         . "Selenium session; absorbed so the child carries on, and the "
+         . "Selenium session; absorbed so the request can finish. The "
          . "session is left for the Selenium server's own session timeout "
          . "to reclaim ($e)");
   } elsif (defined $err && $err ne '') {
