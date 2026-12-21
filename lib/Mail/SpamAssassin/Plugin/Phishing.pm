@@ -245,7 +245,9 @@ sub _read_configfile {
         #lines that start with pound are comments
         next if(/^\s*\#/);
 
-        @phtank_ln = split(/,/, $_);
+        s/\r$//;
+
+        @phtank_ln = _parse_csv_line($_);
         $self->_add_uri($phtank_ln[1], "PhishTank");
     }
 
@@ -264,11 +266,12 @@ sub _read_configfile {
         #lines that start with pound are comments
         next if(/^\s*\#/);
 
+        s/\r$//;
+
 	# CSV: Date,Score,URL,IP
-        @phstats_ln = split(/,/, $_);
+        # URLs can contain commas inside quoted fields
+        @phstats_ln = _parse_csv_line($_);
         next if (not defined $phstats_ln[1] or not defined $phstats_ln[2]);
-        $phstats_ln[1] =~ s/\"//g;
-        $phstats_ln[2] =~ s/\"//g;
 	if ( $conf->{phishing_phishstats_minscore} >= $phstats_ln[1] ) {
 	  next;
 	}
@@ -295,6 +298,22 @@ sub _read_configfile {
                 : die "error reading config file: $!";
     close(F) or die "error closing config file: $!";
   }
+}
+
+# Split a CSV line into fields, honouring double quoted fields
+# that may contain commas
+sub _parse_csv_line {
+    my ($line) = @_;
+    my @fields;
+
+    return @fields unless defined $line;
+    while ($line =~ /\G(?:"((?:[^"]|"")*)"|([^,]*))(,|$)/gc) {
+        my $field = defined $1 ? $1 : $2;
+        $field =~ s/""/"/g if defined $1;
+        push @fields, $field;
+        last if $3 eq '';
+    }
+    return @fields;
 }
 
 sub _add_uri {
