@@ -966,6 +966,12 @@ sub wrap {
       $len += ($arr[$pos+1] =~ tr/\t//) * 7; # add tab lengths
     }
 
+    # a line with no text yet takes the next entry whatever its length
+    if ($len > $length && $arr[$pos] =~ /^\Q$prefix\E\s*\z/) {
+      $arr[$pos] = $prefix;
+      $len = 0;
+    }
+
     if ($len <= $length) {
       # if the length determined above is within bounds, go ahead and
       # merge the next line with the current one
