@@ -2083,6 +2083,9 @@ sub _learn_pms {
     $self->{last_pms} = $self->{autolearn} = undef;
     $pms = Mail::SpamAssassin::PerMsgStatus->new($self->{main}, $msg);
   }
+  if (!defined $pms->{relays_internal} && !defined $pms->{relays_external}) {
+    $pms->extract_message_metadata();
+  }
   return $pms;
 }
 
@@ -2095,9 +2098,6 @@ sub learn_message {
 
   dbg("TxRep: learning a message");
   my $pms = $self->_learn_pms($params->{msg});
-  if (!defined $pms->{relays_internal} && !defined $pms->{relays_external}) {
-    $pms->extract_message_metadata();
-  }
 
   if ($params->{isspam})
         {$self->{learning} =      $self->{conf}->{txrep_learn_penalty};}
