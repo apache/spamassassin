@@ -2,7 +2,7 @@
 
 use lib '.'; use lib 't';
 use SATest; sa_t_init("rcvd_parser");
-use Test::More tests => 177;
+use Test::More tests => 179;
 use strict;
 
 # format is:
@@ -195,6 +195,13 @@ my %data = (
 
   'from adsl-207-213-27-129.dsl.lsan03.pacbell.net (HELO merlin.net.au) (Owner50@207.213.27.129) by totor.example.net with SMTP; 10 Nov 2003 06:30:34 -0000' =>
   '[ ip=207.213.27.129 rdns=adsl-207-213-27-129.dsl.lsan03.pacbell.net helo=merlin.net.au by=totor.example.net ident=Owner50 envfrom= id= auth= msa=0 ]',
+
+  #Bug 5907
+  'from host.example.net (HELO [192.168.0.136]) (sender@[198.51.100.7]) (envelope-sender <sender@example.net>) by mx.example.com (WP-SMTPD) with SMTP for <user@example.com>; 9 May 2008 12:17:25 +0200' =>
+  '[ ip=198.51.100.7 rdns=host.example.net helo=!192.168.0.136! by=mx.example.com ident=sender envfrom=sender@example.net id= auth= msa=0 ]',
+
+  'from [198.51.100.7] (HELO [192.168.0.136]) by mx.example.com (CommuniGate Pro SMTP 5.1.13) with ESMTPS id 9843045 for user@example.com; Wed, 09 Apr 2008 02:31:33 +0700' =>
+  '[ ip=198.51.100.7 rdns= helo=!192.168.0.136! by=mx.example.com ident= envfrom= id=9843045 auth= msa=0 ]',
 
   'from imo-m01.mx.aol.com ([64.12.136.4] verified) by xxx.com (CommuniGate Pro SMTP 4.1.8) with ESMTP id 875522 for yyy@xxx.com; Tue, 03 Feb 2004 08:37:38 -0800' =>
   '[ ip=64.12.136.4 rdns=imo-m01.mx.aol.com helo=imo-m01.mx.aol.com by=xxx.com ident= envfrom= id=875522 auth= msa=0 ]',

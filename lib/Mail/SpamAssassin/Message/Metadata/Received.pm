@@ -690,6 +690,13 @@ sub parse_received_line {
       }
     }
 
+    elsif (/ \(CommuniGate /) {
+      # Received: from [198.51.100.7] (HELO [192.168.0.136]) by mx.example.com (CommuniGate Pro SMTP 5.1.13) with ESMTPS id 9843045 for user@example.com; Wed, 09 Apr 2008 02:31:33 +0700
+      if (/^\[(${IP_ADDRESS})\] \((?:HELO|EHLO) (\S*)\) by (\S+) \(CommuniGate /) {
+        $ip = $1; $helo = $2; $by = $3; goto enough;
+      }
+    }
+
     elsif (/ \(Lotus Domino /) {
       # it seems Domino never records the rDNS: bug 5926
       if (/^(\S+) \(\[(${IP_ADDRESS})\]\) by (\S+) \(Lotus/) {
@@ -720,8 +727,9 @@ sub parse_received_line {
       # Received: from BAY0-HMR08.adinternal.hotmail.com (bay0-hmr08.bay0.hotmail.com [65.54.241.207]) by dogma.slashnull.org (8.11.6/8.11.6) with ESMTP id h2DBpvs24047 for <webmaster@efi.ie>; Thu, 13 Mar 2003 11:51:57 GMT
       # Received: from ran-out.mx.develooper.com (IDENT:qmailr@one.develooper.com [64.81.84.115]) by dogma.slashnull.org (8.11.6/8.11.6) with SMTP id h381Vvf19860 for <jm-cpan@jmason.org>; Tue, 8 Apr 2003 02:31:57 +0100
       # from rev.net (natpool62.rev.net [63.148.93.62] (may be forged)) (authenticated) by mail.rev.net (8.11.4/8.11.4) with ESMTP id h0KKa7d32306 for <spamassassin-talk@lists.sourceforge.net>
+      # but not: from host.example.net (HELO [192.168.0.136]) (198.51.100.7) by mx.example.com (qpsmtpd/0.96) with ESMTP (Bug 5907)
       #
-      if (/^(\S+) \((\S+) \[(${IP_ADDRESS})\].*\) by (\S+) \(/) {
+      if (/^(\S+) \((?!(?:HELO|EHLO) [^\)]*\) \()(\S+) \[(${IP_ADDRESS})\].*\) by (\S+) \(/) {
         $mta_looked_up_dns = 1;
         $helo = $1; $rdns = $2; $ip = $3; $by = $4;
         $rdns =~ s/^IDENT:([^\@]*)\@// and $ident = $1; # remove IDENT lookups
