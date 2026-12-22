@@ -502,6 +502,8 @@ sub debug_diagnostics {
     {
       $modver ||= '(undef)';
       $out .= "${prefix}module installed: $module, version $modver\n";
+    } elsif (my $load_error = load_error($module, $@)) {
+      $out .= "${prefix}module failed to load: $module ($load_error)\n";
     } else {
       $out .= "${prefix}module not installed: $module ('require' failed)\n";
     }
@@ -725,6 +727,15 @@ sub test_version {
   return ($fail == 0);
 }
 
+# the first line of the error, or nothing if the module itself is missing
+sub load_error {
+  my ($module, $error) = @_;
+  (my $file = "$module.pm") =~ s{::}{/}g;
+  return if $error =~ /^Can't locate \Q$file\E in /;
+  my ($line) = $error =~ /(\S.*)/;
+  return $line;
+}
+
 sub try_module {
   my ($required, $moddef, $summref) = @_;
 
@@ -734,17 +745,13 @@ sub try_module {
   my $version_meets_recommended = 0;
   my $required_version = $moddef->{version};
   my $recommended_version = $moddef->{recommended_min_version};
+  my $load_error;
 
   if (eval "use $moddef->{module} $required_version; 1") {
     $installed = 1;  $version_meets_required = 1;
   } else {
-    my $eval_stat;
-    if (eval "use $moddef->{module}; 1") {
-      $installed = 1;
-    } else {
-      $eval_stat = $@ ne '' ? $@ : "errno=$!";  chomp $eval_stat;
-    # dbg("dependency: $eval_stat");
-    };
+    $load_error = load_error($moddef->{module}, $@);
+    $installed = 1  if eval "use $moddef->{module}; 1";
   }
 
   if ($installed) {
@@ -757,7 +764,9 @@ sub try_module {
   }
 
   my $errtype;
-  if (!$installed) {
+  if (!$installed && $load_error) {
+    $errtype = "is installed, but failed to load:\n$load_error";
+  } elsif (!$installed) {
     $errtype = "is not installed";
     if ($required_version || $recommended_version) {
       $errtype .= ",\n";
@@ -795,7 +804,7 @@ sub try_module {
       $EXIT_STATUS++;
       warn "\aERROR: the required $pretty_name module $errtype\n";
       if (!$installed) {
-        $$summref .= "REQUIRED module missing: $pretty_name\n";
+        $$summref .= "REQUIRED module ".($load_error ? "failed to load" : "missing").": $pretty_name\n";
       } elsif (!$version_meets_required) {
         $$summref .= "REQUIRED module out of date: $pretty_name\n";
       } else {
@@ -806,7 +815,7 @@ sub try_module {
       $WARNINGS++;
       print "NOTE: the optional $pretty_name module $errtype\n";
       if (!$installed) {
-        $$summref .= "optional module missing: $pretty_name\n";
+        $$summref .= "optional module ".($load_error ? "failed to load" : "missing").": $pretty_name\n";
       } elsif (!$version_meets_required) {
         $$summref .= "optional module out of date: $pretty_name\n";
       } else {
