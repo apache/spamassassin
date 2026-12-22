@@ -144,6 +144,11 @@ Check or clean a SpamAssassin auto-welcomelist (AWL) database file.
 The name of the file is specified after any options, as C<dbfile>.
 The default is C<$HOME/.spamassassin/auto-welcomelist>.
 
+A database file of the TxRep plugin has the same format.  Give its name as
+C<dbfile>, for example C<$HOME/.spamassassin/tx-reputation>.  Besides sender
+addresses its entries are keyed by domain, HELO name, IP address, and message
+id.
+
 =head1 OPTIONS
 
 =over 4
