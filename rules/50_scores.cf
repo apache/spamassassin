@@ -849,6 +849,10 @@ score URIBL_ZEN_BLOCKED 0 0.001 0 0.001
 score URIBL_DBL_BLOCKED_OPENDNS 0 0.001 0 0.001
 score URIBL_DBL_BLOCKED 0 0.001 0 0.001
 score URIBL_LIMIT_EXCEEDED 0 0.001 0 0.001
+if (version < 4.000004)
+# also hits for ordinary hosts before 4.0.4 (Bug 8642)
+score URIBL_LIMIT_EXCEEDED 0
+endif
 endif # Mail::SpamAssassin::Plugin::URIDNSBL
 
 # ReplaceTags
