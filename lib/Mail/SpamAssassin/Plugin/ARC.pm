@@ -313,6 +313,8 @@ sub _check_signature {
 
   my $str = $pms->{msg}->get_pristine();
   $str =~ s/\012/\015\012/gs  if $pms->{msg}->{line_ending} ne "\015\012";
+  # the body of a CRLF message can have lines that end in LF only
+  $str =~ s/(?<!\015)\012/\015\012/gs;
 
   if (!_header_whitespace_ok(\$str)) {
     dbg("arc: header field name or ARC field with a run of more ".
