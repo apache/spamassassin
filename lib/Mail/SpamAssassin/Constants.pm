@@ -47,8 +47,9 @@ BEGIN {
 	ARITH_EXPRESSION_LEXER AI_TIME_UNKNOWN
 	CHARSETS_LIKELY_TO_FP_AS_CAPS MAX_URI_LENGTH MAX_URI_COUNT MAX_URI_NESTING
 	MAX_PDF_TEXT_LENGTH MAX_ZIP_HEADERS
-	MAX_URIDNSBL_NS_RECORDS MAX_URIDNSBL_ADDRESSES MAX_ASKDNS_TAG_VALUES
-	MAX_ADSP_DOMAINS
+	MAX_URIDNSBL_NS_RECORDS MAX_URIDNSBL_NS_ADDRESSES
+	MAX_URIDNSBL_HOST_ADDRESSES MAX_URIDNSBL_ANSWER_RECORDS
+	MAX_ASKDNS_TAG_VALUES MAX_ADSP_DOMAINS
 	RULENAME_RE IS_RULENAME
 	META_RULES_MATCHING_RE
   );
@@ -408,8 +409,14 @@ use constant MAX_ZIP_HEADERS => 10000;
 # maximum NS records of a domain that URIDNSBL follows
 use constant MAX_URIDNSBL_NS_RECORDS => 8;
 
-# maximum addresses of a host that URIDNSBL looks up in DNS blocklists
-use constant MAX_URIDNSBL_ADDRESSES => 4;
+# maximum addresses of a name server that URIDNSBL looks up in DNS blocklists
+use constant MAX_URIDNSBL_NS_ADDRESSES => 4;
+
+# maximum addresses of a link's own host that URIDNSBL looks up
+use constant MAX_URIDNSBL_HOST_ADDRESSES => 16;
+
+# maximum NS or A records in an answer before URIBL_LIMIT_EXCEEDED hits
+use constant MAX_URIDNSBL_ANSWER_RECORDS => 16;
 
 # maximum values of one tag, such as the author domains of a message, that
 # an AskDNS rule makes queries for
