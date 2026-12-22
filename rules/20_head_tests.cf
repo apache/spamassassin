@@ -584,6 +584,12 @@ header MISSING_HB_SEP		eval:check_msg_parse_flags('missing_head_body_separator')
 describe MISSING_HB_SEP		Missing blank line between message header and body
 tflags MISSING_HB_SEP		userconf
 
+# a field name may start with "--", but the parser ends the header there
+header __HDR_ENDS_EARLY		eval:check_msg_parse_flags('missing_head_body_separator')
+full __DASHES_FIELD		/^--(?=[\041-\071\073-\377]*[ \t\r\n\013\014]*:)/m
+meta HEADER_NAME_DASHES		__HDR_ENDS_EARLY && __DASHES_FIELD
+describe HEADER_NAME_DASHES	Header field name starts with two dashes
+
 header HEADER_LIMIT_EXCEEDED	eval:check_msg_parse_flags('too_many_header_fields')
 describe HEADER_LIMIT_EXCEEDED	Message has too many header fields
 
