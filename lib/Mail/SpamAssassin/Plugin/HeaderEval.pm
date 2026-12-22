@@ -219,7 +219,7 @@ sub gated_through_received_hdr_remover {
   my ($self, $pms) = @_;
 
   my $txt = $pms->get("Mailing-List",undef);
-  if (defined $txt && $txt =~ /^contact \S+\@\S+\; run by ezmlm$/m) {
+  if (defined $txt && $txt =~ /^contact \S[^\s\@]*\@\S+\; run by ezmlm$/m) {
     my $dlto = $pms->get("Delivered-To");
     my $rcvd = $pms->get("Received");
 
@@ -343,7 +343,7 @@ sub check_for_msn_groups_headers {
   my ($self, $pms) = @_;
 
   my $to = $pms->get('To');
-  return 0 unless $to =~ /<(\S+)\@groups\.msn\.com>/i;
+  return 0 unless $to =~ /(?<!\S)[^\s<]*<(\S+)\@groups\.msn\.com>/i;
   my $listname = $1;
 
   # from Theo Van Dinter, see bug 591
