@@ -185,7 +185,7 @@ sub log_message {
   }
 
   return if $LOG_ENTERED;  # avoid recursion on die or warn from within logging
-  $LOG_ENTERED = 1;  # no 'returns' from this point on, must clear the flag
+  local $LOG_ENTERED = 1;  # cleared on leaving, after a die too
 
   my $message = join(" ", @message);
   $message =~ s/[\r\n]+$//;		# remove any trailing newlines
@@ -239,7 +239,8 @@ sub _log_message {
       $line =~ s/^([^:]+?):/$1: [...]/;
     }
 
-    while (my ($name, $object) = each %{ $LOG_SA{method} }) {
+    # not each: its place in the hash would be kept after a die
+    foreach my $object (values %{ $LOG_SA{method} }) {
       $object->log_message($_[0], $line, $_[2]);
     }
   }

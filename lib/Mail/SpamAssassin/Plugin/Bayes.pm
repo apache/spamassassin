@@ -563,7 +563,7 @@ sub _learn_trapped {
 
         # kluge so that forget() won't untie the db on us ...
         my $orig = $self->{main}->{learn_caller_will_untie};
-        $self->{main}->{learn_caller_will_untie} = 1;
+        local $self->{main}->{learn_caller_will_untie} = 1;
 
         my $fatal = !defined $self->{main}->{bayes_scanner}->forget ($msg);
 
@@ -765,7 +765,7 @@ sub learner_is_scan_available {
 
   # We need the DB to stay tied, so if the journal sync occurs, don't untie!
   my $caller_untie = $self->{main}->{learn_caller_will_untie};
-  $self->{main}->{learn_caller_will_untie} = 1;
+  local $self->{main}->{learn_caller_will_untie} = 1;
 
   # Do a journal sync if necessary.  Do this before the nspam_nham_get()
   # call since the sync may cause an update in the number of messages
@@ -805,7 +805,7 @@ sub scan {
   # When we're doing a scan, we'll guarantee that we'll do the untie,
   # so override the global setting until we're done.
   my $caller_untie = $self->{main}->{learn_caller_will_untie};
-  $self->{main}->{learn_caller_will_untie} = 1;
+  local $self->{main}->{learn_caller_will_untie} = 1;  # restored after a die too
 
   goto skip if ($self->{main}->{bayes_scanner}->ignore_message($permsgstatus));
 
