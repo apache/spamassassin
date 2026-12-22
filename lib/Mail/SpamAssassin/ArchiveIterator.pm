@@ -371,7 +371,7 @@ sub _run_file {
     # note that -s can only deal with files, it returns 0 on char.spec. STDIN
     info("archive-iterator: skipping large message: ".
          "file size %d, limit %d bytes", -s _, $opt_max_size);
-    close $fh  or die "error closing input file: $!";
+    close $fh;  # can fail for a decompressor that has more to write (bug 8303)
     return;
   }
 
@@ -385,7 +385,7 @@ sub _run_file {
     if ($opt_max_size && $len > $opt_max_size) {
       info("archive-iterator: skipping large message: read %d, limit %d bytes",
            $len, $opt_max_size);
-      close $fh  or die "error closing input file: $!";
+      close $fh;  # can fail for a decompressor that has more to write (bug 8303)
       return;
     }
     $str .= $inbuf;
