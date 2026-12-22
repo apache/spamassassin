@@ -276,6 +276,7 @@ Path to file or directory.  File globbing is allowed using the
 standard csh-style globbing (see C<perldoc -f glob>).  C<~> at the
 front of the value will be replaced by the C<HOME> environment
 variable.  Escaped whitespace is protected as well.
+A path that exists as given is used without globbing.
 
 B<NOTE:> C<~user> is not allowed.
 
@@ -1256,6 +1257,9 @@ sub _bump_scan_progress {
       }
     }
     $path =~ s,^~/,${home}/,;
+
+    # a path that exists as given is used as is (bug 8145)
+    return $path if -e $path;
 
     # protect/escape spaces: ./Mail/My Letters => ./Mail/My\ Letters
     $path =~ s/(?<!\\)(\s)/\\$1/g;
