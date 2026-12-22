@@ -226,6 +226,9 @@ sub new {                       # constructor: register the eval rule
   $self->{conf}          = $main->{conf};
   $self->{factor}        = $main->{conf}->{txrep_factor};
   $self->register_eval_rule("check_senders_reputation", $Mail::SpamAssassin::Conf::TYPE_HEAD_EVALS);
+  # learn after Bayes, which first makes every plugin forget a message that
+  # it has learned as the opposite class
+  $self->register_method_priority("learn_message", 1);
   $self->set_config($main->{conf});
 
   # only the default conf loaded here, do nothing here requiring

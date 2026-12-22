@@ -7,7 +7,7 @@ use Test::More;
 
 my @dbmods = grep eval "require $_", ('DB_File', 'GDBM_File', 'SDBM_File');
 plan skip_all => "No db module is available" unless @dbmods;
-plan tests => 10 * @dbmods;
+plan tests => 11 * @dbmods;
 
 # ---------------------------------------------------------------------------
 
@@ -84,6 +84,8 @@ tstpre ("
   loadplugin Mail::SpamAssassin::Plugin::TxRep
   loadplugin Mail::SpamAssassin::Plugin::SPF
 ");
+# load TxRep before Bayes, its learn has to work in any order
+rename ("$siterules/zz_test.pre", "$siterules/00_test.pre") or die;
 
 # only use rules defined here in tstprefs()
 clear_localrules();
@@ -207,6 +209,31 @@ foreach my $dbmodule (@dbmods) {
 
   %patterns = %txrep_pattern4;
   tstfile (sprintf($spf_mail, 2));
+  sarun ("-L -t < $workdir/mail.txt", \&patterns_run_cb);
+  ok_all_patterns();
+  clear_pattern_counters();
+
+  # sa-learn corrects a message that TxRep and Bayes learned as ham
+  tstprefs("
+  use_txrep 1
+  use_bayes 1
+  bayes_auto_learn 0
+  bayes_path ./$userstate/bayes_$dbmodule
+  auto_welcomelist_path ./$userstate/txreptest
+  auto_welcomelist_file_mode 0755
+  auto_welcomelist_db_modules $dbmodule
+  $rules
+  ");
+  unlink("./$userstate/txreptest", "./$userstate/txreptest.pag", "./$userstate/txreptest.dir", "./$userstate/txreptest.mutex");
+
+  %patterns = ();
+  tstfile (sprintf($spf_mail, 3));
+  salearnrun ("-L --ham $workdir/mail.txt");
+  salearnrun ("-L --spam $workdir/mail.txt");
+  clear_pattern_counters();
+
+  %patterns = %txrep_pattern4;
+  tstfile (sprintf($spf_mail, 4));
   sarun ("-L -t < $workdir/mail.txt", \&patterns_run_cb);
   ok_all_patterns();
   clear_pattern_counters();
