@@ -858,6 +858,8 @@ sub need_to_del_server {
   }
 
   if (!defined $pid) {
+    # a SIGHUP after the idle count has killed all children, bug 6006
+    return if $self->{am_exiting};
     # this should be impossible. assert it
     die "prefork: oops! no idle kids in need_to_del_server?";
   }
