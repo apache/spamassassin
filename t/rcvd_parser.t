@@ -2,7 +2,7 @@
 
 use lib '.'; use lib 't';
 use SATest; sa_t_init("rcvd_parser");
-use Test::More tests => 179;
+use Test::More tests => 180;
 use strict;
 
 # format is:
@@ -177,6 +177,10 @@ my %data = (
 
   'from 24.8.231.233 by by1fd.bay1.hotmail.msn.com with HTTP; Wed, 17 Mar 2004 02:12:31 GMT' =>
   '[ ip=24.8.231.233 rdns= helo= by=by1fd.bay1.hotmail.msn.com ident= envfrom= id= auth=HTTP msa=0 ]',
+
+  #Bug 7391
+  'from 198.51.100.7 ([198.51.100.7]) by webmail.example.com (Horde Framework) with HTTPS; Mon, 06 Feb 2017 13:00:50 +0100' =>
+  '[ ip=198.51.100.7 rdns= helo= by=webmail.example.com ident= envfrom= id= auth=HTTPS msa=0 ]',
 
   'from hotmail.com (something.com [65.54.245.95]) at just after 10pm by Daffy.timing.com on a Friday (CrazyMTA) (envelope-from <foo@example.com>) with TFTP' =>
   '[ ip=65.54.245.95 rdns=something.com helo=hotmail.com by=Daffy.timing.com ident= envfrom=foo@example.com id= auth= msa=0 ]',

@@ -708,7 +708,8 @@ sub parse_received_line {
     # Received: from 217.137.58.28 ([217.137.58.28])
     # by webmail.ukonline.net (IMP) with HTTP
     # for <anarchyintheuk@localhost>; Sun, 11 Apr 2004 00:31:07 +0100
-    if (/\bwith HTTP\b/ &&        # more efficient split up this way
+    # Horde writes "with HTTPS" in the same format, Bug 7391
+    if (/\bwith HTTPS?\b/ &&        # more efficient split up this way
         /^(${IP_ADDRESS}) \(\[${IP_ADDRESS}\]\) by (\S+)/)
     {
       # some smarty-pants decided to fake a numeric HELO for HTTP
