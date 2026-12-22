@@ -5,7 +5,7 @@
 use strict;
 use lib '.'; use lib 't';
 use SATest; sa_t_init("uri_text");
-use Test::More tests => 169;
+use Test::More tests => 170;
 use Mail::SpamAssassin;
 use vars qw(%patterns %anti_patterns);
 
@@ -150,6 +150,7 @@ http://www.example.com#xa1kaLup			\#xa1kaLup
 http://www.lap7thob.com/			^http://www\.lap7thob\.com/$
 
 www.phoh1Koh.com/			^http://www\.phoh1Koh\.com/$
+uv6eepho.com/				^http://uv6eepho\.com/$
 www.Tar4caeg.com:80			^http://www\.Tar4caeg\.com:80
 www.Coo4mowe.com:80/foo/foo.html	^http://www\.Coo4mowe\.com:80/foo/foo\.html
 www.Nee2quae.com:80/			^http://www\.Nee2quae\.com:80/$
