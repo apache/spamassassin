@@ -455,6 +455,10 @@ to avoid false score adjustments due to repeated scanning of the same message,
 and to allow proper relearning of messages that were either previously wrongly
 learned, or need to be relearned after modifying the learn penalty or bonus.
 
+The DKIM signer or SPF pass that a scan found is recorded too. sa-learn does
+no DKIM or SPF checks. It uses the recorded result to change the same
+reputations as the scan did.
+
 =cut
 
   push (@cmds, {
@@ -1437,6 +1441,12 @@ sub check_senders_reputation {
     }
   }
 
+  # only a scan has DKIM and SPF results, get those stored for the message
+  my $signer;
+  if (($self->{learning} || $self->{forgetting}) && $self->{conf}->{txrep_track_messages} && $msg_id) {
+    $signer = $self->message_signer($msg_id);
+  }
+
   # Look for previous scores of the same message, for instance when doing re-learning
   if ($self->{conf}->{txrep_track_messages}) {
     if ($msg_id) {
@@ -1507,15 +1517,21 @@ sub check_senders_reputation {
   if ($signedby) {
     $ip       = undef;
     $domain   = $signedby;
+    $signer   = 'dkim-'.$signedby;
   } elsif ($pms->{spf_pass} && $self->{conf}->{txrep_spf} && defined $pms->{spf_sender}) {
     $ip       = undef;
     $spf_domain = $pms->{spf_sender};
     $spf_domain =~ s/^.+@//;
-    $signedby   = 'spf-'.$spf_domain;
+    $signer = $signedby = 'spf-'.$spf_domain;
     dbg("TxRep: email signed by spf domain $spf_domain");
   } elsif ($pms->{spf_pass} && $self->{conf}->{txrep_spf}) {
     $ip       = undef;
-    $signedby = 'spf';
+    $signer = $signedby = 'spf';
+  } elsif ($signer) {
+    dbg("TxRep: signer stored by the scan: $signer");
+    $ip       = undef;
+    $signedby = $signer;
+    $domain   = $signedby if $signedby =~ s/^dkim-//;
   }
 
   my $totalweight      = 0;
@@ -1559,6 +1575,7 @@ sub check_senders_reputation {
   # Track message ID
   if ($self->{conf}->{txrep_track_messages} && $msg_id) {
     $self->check_reputations($pms, 'MSG_ID', $msg_id, undef, $date, $msgscore);
+    $self->message_signer($msg_id, $self->{forgetting} ? undef : $signer) if $signer;
   }
   # Close any open resources
   if (!defined $self->{txKeepStoreTied}) {
@@ -1740,6 +1757,28 @@ sub check_reputation {
   return ($weight || 0) * ($delta || 0);
 }
 
+
+
+###########################################################################
+sub message_signer {      # get, or with a second argument set, the signer
+###########################################################################
+  my ($self, $msg_id, @signer) = @_;
+
+  return unless $self->open_storages();
+  my $addr = $self->pack_addr($msg_id);
+  my @storages = $self->{conf}->{txrep_user2global_ratio} && $self->{user_storage} != $self->{global_storage}
+    ? ($self->{user_storage}, $self->{global_storage}) : ($self->{default_storage});
+
+  foreach my $storage (grep { defined } @storages) {
+    if (@signer) {
+      $storage->set_signer($addr, @signer);
+    } else {
+      my $signer = $storage->get_signer($addr);
+      return $signer if defined $signer;
+    }
+  }
+  return;
+}
 
 
 #--------------------------------------------------------------------------

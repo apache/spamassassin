@@ -90,7 +90,7 @@ if ($opt_clean and not $opt_dryrun) {
 
 if (not $opt_clean or $opt_dryrun) {  # just pretend to be cleaning
   while (my($key, $count) = each %h) {
-    next if $key =~ /totscore$/;
+    next if $key =~ /(?:totscore|\|signer)$/;
     next if (($count >= $opt_min) and ($opt_dryrun and $opt_clean));
     my $totscore = $h{"$key|totscore"};
     next unless defined($totscore);
@@ -106,7 +106,7 @@ if (not $opt_clean or $opt_dryrun) {  # just pretend to be cleaning
     my @delete_keys;
     my $more;
     while (my($key, $count) = each %h) {
-      next if $key =~ /totscore$/;
+      next if $key =~ /(?:totscore|\|signer)$/;
       my $totscore = $h{"$key|totscore"};
       next unless defined($totscore);
       next if $count >= $opt_min;
@@ -118,7 +118,7 @@ if (not $opt_clean or $opt_dryrun) {  # just pretend to be cleaning
       #   Exception: It is always safe to delete the item most recently
       #   returned by each(),
       delete $h{$key};  # this is safe
-      push(@delete_keys, "$key|totscore");  # this should be postponed
+      push(@delete_keys, "$key|totscore", "$key|signer");  # this should be postponed
       # see Bug 6793 - reduce sa-awl memory usage
       if (@delete_keys >= 10000) { $more = 1; last }  # avoid worst case
     }

@@ -7,7 +7,7 @@ use Test::More;
 
 my @dbmods = grep eval "require $_", ('DB_File', 'GDBM_File', 'SDBM_File');
 plan skip_all => "No db module is available" unless @dbmods;
-plan tests => 9 * @dbmods;
+plan tests => 10 * @dbmods;
 
 # ---------------------------------------------------------------------------
 
@@ -61,8 +61,28 @@ my $rules = q(
   q{ -1.0 TXREP } => 'Score normalizing',
 );
 
+%txrep_pattern4 = (
+  q{ 3.3 TXREP } => 'Score normalizing',
+);
+
+# %d makes it another message
+my $spf_mail = q{Received-SPF: pass (mx.example.net: domain of sender@example.com designates
+ 192.0.2.1 as permitted sender) client-ip=192.0.2.1;
+ envelope-from=<sender@example.com>; helo=out.example.com;
+Received: from out.example.com (out.example.com [192.0.2.1])
+ by mx.example.net (Postfix) with ESMTP id 4ABC12DEF for <rcpt@example.net>;
+ Tue, 22 Dec 2026 01:00:00 +0000 (UTC)
+From: Sender <sender@example.com>
+To: rcpt@example.net
+Subject: test
+Date: Tue, 22 Dec 2026 01:00:00 +0000
+
+This is message %d.
+};
+
 tstpre ("
   loadplugin Mail::SpamAssassin::Plugin::TxRep
+  loadplugin Mail::SpamAssassin::Plugin::SPF
 ");
 
 # only use rules defined here in tstprefs()
@@ -163,5 +183,31 @@ foreach my $dbmodule (@dbmods) {
   %anti_patterns = ();
   sarun ("-L -t < data/txrep/5", \&patterns_run_cb);
   ok_all_patterns();
+  clear_pattern_counters();
 
+  # sa-learn changes the reputations that a scan with an SPF pass used
+  tstprefs("
+  use_txrep 1
+  use_bayes 0
+  auto_welcomelist_path ./$userstate/txreptest
+  auto_welcomelist_file_mode 0755
+  auto_welcomelist_db_modules $dbmodule
+  header SPF_PASS eval:check_for_spf_pass()
+  score SPF_PASS -0.001
+  $rules
+  ");
+  unlink("./$userstate/txreptest", "./$userstate/txreptest.pag", "./$userstate/txreptest.dir", "./$userstate/txreptest.mutex");
+
+  %patterns = ();
+  %anti_patterns = ();
+  tstfile (sprintf($spf_mail, 1));
+  sarun ("-L -t < $workdir/mail.txt", \&patterns_run_cb);
+  salearnrun ("-L --spam $workdir/mail.txt");
+  clear_pattern_counters();
+
+  %patterns = %txrep_pattern4;
+  tstfile (sprintf($spf_mail, 2));
+  sarun ("-L -t < $workdir/mail.txt", \&patterns_run_cb);
+  ok_all_patterns();
+  clear_pattern_counters();
 }

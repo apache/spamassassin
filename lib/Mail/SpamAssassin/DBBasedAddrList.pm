@@ -179,4 +179,24 @@ sub remove_entry {
 
 ###########################################################################
 
+sub get_signer {
+  my ($self, $addr) = @_;
+
+  return $self->{accum}->{$addr.'|signer'};
+}
+
+###########################################################################
+
+sub set_signer {
+  my ($self, $addr, $signer) = @_;
+
+  if (defined $signer) {
+    $self->{accum}->{$addr.'|signer'} = $signer;
+  } else {
+    delete $self->{accum}->{$addr.'|signer'};
+  }
+}
+
+###########################################################################
+
 1;

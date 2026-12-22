@@ -468,6 +468,55 @@ sub remove_entry {
   $entry = undef; # slight cleanup since it is now gone
 }
 
+=head2 get_signer
+
+public instance (String) get_signer (String $addr)
+
+Description:
+This method returns the signer that set_signer stored for C<$addr>.
+
+=cut
+
+sub get_signer {
+  my ($self, $addr) = @_;
+
+  my ($email) = $self->_unpack_addr($addr);
+  my ($signer) = $self->{dbh}->selectrow_array(
+    "SELECT signedby FROM $self->{tablename} ".
+    "WHERE username = ? AND email = ? AND ip = 'signer'",
+    undef, $self->{_username}, $email);
+  dbg("auto-welcomelist: sql-based get_signer $email: SQL error: %s",
+      $self->{dbh}->errstr) if $self->{dbh}->err;
+
+  return $signer;
+}
+
+=head2 set_signer
+
+public instance () set_signer (String $addr, String $signer)
+
+Description:
+This method stores C<$signer> for C<$addr> in a row of its own, with the
+ip "signer".  If C<$signer> is undefined, it only removes that row.
+
+=cut
+
+sub set_signer {
+  my ($self, $addr, $signer) = @_;
+
+  my ($email) = $self->_unpack_addr($addr);
+  my @key = ($self->{_username}, $email);
+  $self->{dbh}->do("DELETE FROM $self->{tablename} ".
+    "WHERE username = ? AND email = ? AND ip = 'signer'", undef, @key);
+  if (defined $signer) {
+    $self->{dbh}->do("INSERT INTO $self->{tablename} ".
+      "(username, email, ip, signedby) VALUES (?, ?, 'signer', ?)",
+      undef, @key, $signer)
+      or dbg("auto-welcomelist: sql-based set_signer $email: SQL error: %s",
+             $self->{dbh}->errstr);
+  }
+}
+
 =head2 finish
 
 public instance () finish ()

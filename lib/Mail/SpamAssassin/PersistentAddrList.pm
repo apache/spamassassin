@@ -142,6 +142,33 @@ sub remove_entry {
 
 ###########################################################################
 
+=item $signer = $addrlist-E<gt>get_signer ($addr);
+
+Return what C<set_signer> stored for C<$addr>, or C<undef>.
+
+=cut
+
+sub get_signer {
+  my ($self, $addr) = @_;
+  return;	# override this
+}
+
+###########################################################################
+
+=item $addrlist-E<gt>set_signer ($addr, $signer);
+
+Store the string C<$signer> for C<$addr>, or remove it if C<$signer> is
+C<undef>.  TxRep uses this to record the DKIM or SPF result of a message.
+
+=cut
+
+sub set_signer {
+  my ($self, $addr, $signer) = @_;
+  return;	# override this
+}
+
+###########################################################################
+
 =item $entry = $addrlist-E<gt>finish ();
 
 Clean up, if necessary.  Called by SpamAssassin when it has finished
