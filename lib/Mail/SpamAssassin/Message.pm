@@ -1687,6 +1687,11 @@ sub get_body_text_array_common {
     $self->{'body_total_scan_size_exceeded'} = 1;
   }
 
+  # decode UTF-8 bytes before they are joined to characters
+  if (grep { utf8::is_utf8($_) } @rnd) {
+    foreach (@rnd) { utf8::decode($_) if !utf8::is_utf8($_) }
+  }
+
   my $text = '';
   foreach (@rnd) {
     # put a null between parts so they don't collapse together

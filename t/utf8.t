@@ -6,7 +6,7 @@
 
 use lib '.'; use lib 't';
 use SATest; sa_t_init("utf8");
-use Test::More tests => 20;
+use Test::More tests => 21;
 
 # ---------------------------------------------------------------------------
 
@@ -81,3 +81,16 @@ tstprefs("
 ok (sarun ("-L -t < data/spam/unicode2", \&patterns_run_cb));
 ok_all_patterns();
 
+### Bug 8643
+
+# text that a plugin or handler sets in bytes, after a part in characters
+my $sa = create_saobj({ dont_copy_prefs => 1 });
+$sa->init(0);
+my $mail = $sa->parse(join("\n", 'MIME-Version: 1.0',
+  'Content-Type: multipart/mixed; boundary="b"', '',
+  '--b', 'Content-Type: text/plain; charset=utf-8', '', '外贸',
+  '--b', 'Content-Type: image/png', '', 'x', '--b--', ''), 1);
+($mail->find_parts(qr/^image/))[0]->set_rendered('客户', 'image/png');
+like (join('', @{$mail->get_rendered_body_text_array()}), qr/外贸\s+客户/, 'bytes and characters');
+$mail->finish;
+$sa->finish;
