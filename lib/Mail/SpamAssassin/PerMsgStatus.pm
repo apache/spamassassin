@@ -3548,10 +3548,8 @@ sub get_envelope_from {
   if (defined($envf = ($self->get("X-Envelope-From:first:addr"))[0])) {
     # heuristic: this could have been relayed via a list which then used
     # a *new* Envelope-from.  check
-    if ($self->get("ALL") =~ /^Received:.*?^X-Envelope-From:/smi) {
+    if ($self->get("ALL") =~ /^(Received|X-Envelope-From):/mi && lc($1) eq 'received') {
       dbg("message: X-Envelope-From header found after 1 or more Received lines, cannot trust envelope-from");
-      $self->{envelopefrom} = undef;
-      return;
     } else {
       dbg("message: using X-Envelope-From header as EnvelopeFrom: '$envf'");
       $self->{envelopefrom} = $envf;
@@ -3563,7 +3561,7 @@ sub get_envelope_from {
   if (defined($envf = ($self->get("Envelope-Sender:first:addr"))[0])) {
     # heuristic: this could have been relayed via a list which then used
     # a *new* Envelope-from.  check
-    if ($self->get("ALL") =~ /^Received:.*?^Envelope-Sender:/smi) {
+    if ($self->get("ALL") =~ /^(Received|Envelope-Sender):/mi && lc($1) eq 'received') {
       dbg("message: Envelope-Sender header found after 1 or more Received lines, cannot trust envelope-from");
     } else {
       dbg("message: using Envelope-Sender header as EnvelopeFrom: '$envf'");
@@ -3582,7 +3580,7 @@ sub get_envelope_from {
   if (defined($envf = ($self->get("Return-Path:first:addr"))[0])) {
     # heuristic: this could have been relayed via a list which then used
     # a *new* Envelope-from.  check
-    if ($self->get("ALL") =~ /^Received:.*?^Return-Path:/smi) {
+    if ($self->get("ALL") =~ /^(Received|Return-Path):/mi && lc($1) eq 'received') {
       dbg("message: Return-Path header found after 1 or more Received lines, cannot trust envelope-from");
     } else {
       dbg("message: using Return-Path header as EnvelopeFrom: '$envf'");

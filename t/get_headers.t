@@ -14,7 +14,7 @@ use Mail::SpamAssassin;
 
 use constant HAS_EMAIL_ADDRESS_XS => eval { require Email::Address::XS; };
 
-my $tests = 53;
+my $tests = 54;
 $tests *= 2 if (HAS_EMAIL_ADDRESS_XS);
 plan tests => $tests;
 
@@ -144,6 +144,10 @@ From6: "Mr. <Spam> (foo@bar)\\\\\\"" <spam@blah.com> (comment)
 From7: "Mr. <Spam> \(foo\@bar)\\\\\\\\\\"" <spam@blah.com> (comment)
 From8: "Foo Blah \(via Foobar\)" <no-reply@foobar.com>, "Foo Blah (via Foobar)" <no-reply@foobar.com>
 From9: Mr, Spam <spam@blah.com>
+Return-Path: <list@foo>
+Received: from foo by bar; Wed, 23 Dec 2026 00:00:00 +0000
+X-Envelope-From: <jm@foo>
+Return-Path: <jm@foo>
 };
 }
 
@@ -160,6 +164,8 @@ if ($_ == 2 && !HAS_EMAIL_ADDRESS_XS) {
 $Mail::SpamAssassin::Util::header_address_parser = $_;
 new_saobj();
 
+# Bug 7834
+ok(try('EnvelopeFrom:addr', 'list@foo'));
 ok(try('To1:addr', 'jm@foo'));
 ok(try('To1:name', undef));
 ok(try('To2:addr', 'jm@foo'));
