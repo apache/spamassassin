@@ -326,17 +326,12 @@ sub run {
 sub _run {
   my ($self, $messages) = @_;
 
-  my $messages_run = 0;
   while (my $message = shift @{$messages}) {
     my($class, undef, $date, undef, $result) = $self->_run_message($message);
-    if ($result) {
-      $messages_run++;
-      &{$self->{result_sub}}($class, $result, $date);
-    }
+    &{$self->{result_sub}}($class, $result, $date) if $result;
   }
-  # Return success if at least some files were processed through, or if
-  # no problem with access was found (bug 8146)
-  return $messages_run > 0 || !$self->{access_problem};
+  # Return success if no problem with access was found (bugs 3754, 8146)
+  return !$self->{access_problem};
 }
 
 ############################################################################
