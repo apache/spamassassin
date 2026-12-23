@@ -83,7 +83,8 @@ sub token_expiration {
               WHERE id  = ?
                 AND atime > ?";
 
-  my $rows = $self->{_dbh}->do($sql, undef, $vars[10], $self->{_userid}, $vars[10]);
+  my $rows = $self->_lock_tokens("atime > ?", [$vars[10]])
+    && $self->{_dbh}->do($sql, undef, $vars[10], $self->{_userid}, $vars[10]);
 
   unless (defined($rows)) {
     dbg("bayes: token_expiration: SQL error: ".$self->{_dbh}->errstr());
@@ -91,6 +92,9 @@ sub token_expiration {
     $self->{_dbh}->rollback();
     goto token_expiration_final;
   }
+
+  # release the locks before the expire needs others
+  $self->{_dbh}->commit();
 
   # Check to make sure the expire won't remove too many tokens
   $sql = "SELECT count(token) FROM bayes_token
@@ -132,7 +136,8 @@ sub token_expiration {
              WHERE id = ?
                AND atime < ?";
 
-    $rows = $self->{_dbh}->do($sql, undef, $self->{_userid}, $too_old);
+    $rows = $self->_lock_tokens("atime < ?", [$too_old])
+      && $self->{_dbh}->do($sql, undef, $self->{_userid}, $too_old);
 
     unless (defined($rows)) {
       dbg("bayes: token_expiration: SQL error: ".$self->{_dbh}->errstr());
@@ -754,7 +759,8 @@ sub tok_touch_all {
 
   $sth->bind_param($bindcount, $atime);
 
-  my $rc = $sth->execute();
+  my $rc = $self->_lock_tokens("atime < ?", [$atime], \@bindings)
+    && $sth->execute();
 
   unless ($rc) {
     dbg("bayes: tok_touch_all: SQL error: ".$self->{_dbh}->errstr());
@@ -822,7 +828,8 @@ sub cleanup {
                 AND spam_count <= 0
                 AND ham_count <= 0";
 
-  my $toks_deleted = $self->{_dbh}->do($sql, undef, $self->{_userid});
+  my $toks_deleted = $self->_lock_tokens("spam_count <= 0 AND ham_count <= 0")
+    && $self->{_dbh}->do($sql, undef, $self->{_userid});
 
   unless (defined($toks_deleted)) {
     dbg("bayes: cleanup: SQL error: ".$self->{_dbh}->errstr());
@@ -831,7 +838,10 @@ sub cleanup {
   }       
 
   # check to see if any tokens where deleted
-  return 1 if ($toks_deleted eq '0E0');
+  if ($toks_deleted eq '0E0') {
+    $self->{_dbh}->commit();
+    return 1;
+  }
 
   $sql = "UPDATE bayes_vars SET token_count = token_count - ? WHERE id = ?";
 
@@ -1081,6 +1091,40 @@ sub _put_tokens {
   $sth->finish();
 
   $self->{_dbh}->commit();
+
+  return 1;
+}
+
+=head2 _lock_tokens
+
+private instance (Boolean) _lock_tokens (String $where, \@values, \@tokens)
+
+Description:
+This method locks the rows of C<bayes_token> that match C<$where> (and
+C<@tokens>, if given) in token order, as put_tokens does.  The statement that
+then changes these rows rarely deadlocks with another process.  This method
+returns undef on an SQL error.
+
+=cut
+
+sub _lock_tokens {
+  my ($self, $where, $values, $tokens) = @_;
+
+  $where .= " AND token IN (" . join(",", ("?") x @$tokens) . ")" if $tokens;
+
+  my $sth = $self->{_dbh}->prepare_cached(
+    "SELECT count(*) FROM (SELECT token FROM bayes_token
+                            WHERE id = ? AND $where
+                            ORDER BY token FOR UPDATE) AS locked");
+  return unless $sth;
+
+  my $bindcount = 1;
+  $sth->bind_param($bindcount++, $_) for ($self->{_userid}, @{$values || []});
+  $sth->bind_param($bindcount++, $_, { pg_type => DBD::Pg::PG_BYTEA })
+    for @{$tokens || []};
+
+  $sth->execute() or return;
+  $sth->finish();
 
   return 1;
 }
