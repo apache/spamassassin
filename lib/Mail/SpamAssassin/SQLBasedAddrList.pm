@@ -258,6 +258,7 @@ sub get_addr_entry {
         $cnt ? "found $cnt entries" : 'no entries found',
         join('|',@args) );
   }
+  $entry->{stored_msgcount} = $entry->{msgcount};
   $sth->finish();
 
   # tests t/sql_based_w*.t look for this dbg line in this format
@@ -290,6 +291,9 @@ sub add_score {
   my ($email, $ip) = $self->_unpack_addr($entry->{addr});
 
   $entry->{msgcount} += 1;
+  # add this change to the row, its count can differ from the count read
+  my $delta = $entry->{msgcount} - ($entry->{stored_msgcount} || 0);
+  $entry->{stored_msgcount} = $entry->{msgcount};
   $entry->{totscore} += $score;
   my $signedby = $entry->{signedby};
   
@@ -311,9 +315,9 @@ sub add_score {
     my $sql = sprintf("INSERT INTO %s (%s) VALUES (%s)", $self->{tablename},
                       join(',', @fields),  join(',', ('?') x @fields));
     if ($self->{dsn} =~ /^DBI:(?:pg|SQLite)/i) {
-       $sql .= " ON CONFLICT (username, email, signedby, ip) DO UPDATE set msgcount = ?, totscore = " . $self->{tablename} . ".totscore + ?";
+       $sql .= " ON CONFLICT (username, email, signedby, ip) DO UPDATE set msgcount = " . $self->{tablename} . ".msgcount + ?, totscore = " . $self->{tablename} . ".totscore + ?";
     } elsif ($self->{dsn} =~ /^DBI:(?:mysql|MariaDB)/i) {
-       $sql .= " ON DUPLICATE KEY UPDATE msgcount = ?, totscore = totscore + ?";
+       $sql .= " ON DUPLICATE KEY UPDATE msgcount = msgcount + ?, totscore = totscore + ?";
     }
 
     my $sth = $self->{dbh}->prepare($sql);
@@ -327,7 +331,7 @@ sub add_score {
     if (!$self->{_with_awl_signer} && !(defined $signedby and $signedby =~ /^spf\-/)) {
       my $rc;
       if ($self->{dsn} =~ /^DBI:(?:pg|SQLite|mysql|MariaDB)/i) {
-          $rc = $sth->execute(@args, $entry->{msgcount}, $score);
+          $rc = $sth->execute(@args, $delta, $score);
       } else {
           $rc = $sth->execute(@args);
       }
@@ -343,7 +347,7 @@ sub add_score {
       for my $s (@signedby) {
         my $rc;
 	if ($self->{dsn} =~ /^DBI:(?:pg|SQLite|mysql|MariaDB)/i) {
-          $rc = $sth->execute(@args, $s, $entry->{msgcount}, $score);
+          $rc = $sth->execute(@args, $s, $delta, $score);
 	} else {
 	  $rc = $sth->execute(@args, $s);
 	}
@@ -363,9 +367,9 @@ sub add_score {
     # insert failed, assume primary key constraint, so try the update
 
     my $sql = "UPDATE $self->{tablename} ".
-              "SET msgcount = ?, totscore = totscore + ? ".
+              "SET msgcount = msgcount + ?, totscore = totscore + ? ".
               "WHERE username = ? AND email = ?";
-    my(@args) = ($entry->{msgcount}, $score, $self->{_username}, $email);
+    my(@args) = ($delta, $score, $self->{_username}, $email);
     if ($self->{_with_awl_signer}) {
       my @signedby = !defined $signedby ? () : split(' ', lc $signedby);
       if (!@signedby) {

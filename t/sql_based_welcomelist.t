@@ -13,7 +13,7 @@ use constant SQL => conf_bool('run_awl_sql_tests');
 plan skip_all => "run_awl_sql_tests not enabled or DBI/SQLite not found" unless (SQLITE || SQL);
 
 my $tests = 0;
-$tests += 23 if (SQLITE);
+$tests += 24 if (SQLITE);
 $tests += 23 if (SQL);
 plan tests => $tests;
 
@@ -63,6 +63,16 @@ if (SQLITE) {
   ");
 
   run_awl();
+
+  # each network of a signer keeps its own count (bug 8072)
+  require Mail::SpamAssassin::SQLBasedAddrList;
+  my $list = Mail::SpamAssassin::SQLBasedAddrList->new->new_checker({
+    username => 'signed', conf => { user_awl_dsn => "dbi:SQLite:dbname=$workdir/awl.db",
+      user_awl_sql_table => 'awl', auto_welcomelist_distinguish_signed => 1 }});
+  $list->add_score($list->get_addr_entry("a\@example.com|ip=$_", 'example.com'), 1)
+    for qw(10.1 10.1 10.1 10.2 10.1);
+  is_deeply($dbh->selectcol_arrayref(
+    "SELECT msgcount FROM awl WHERE username='signed' ORDER BY ip"), [4, 1]);
 }
 
 if (SQL) {
