@@ -2938,6 +2938,12 @@ sub handle_virtual_config_dir {
       $prefsfile = $dir . '/user_prefs';
     }
 
+    # with --create-prefs, create $userdir and $prefsfile if they are missing
+    {
+      local $spamtest->{userstate_dir} = $userdir;
+      create_default_cf_if_needed($prefsfile, $username);
+    }
+
     # Log that the default configuration is being used for a user.
     if (-f $prefsfile) {
       info("spamd: using default config for $username: $prefsfile");
@@ -3746,7 +3752,8 @@ All others will be replaced by underscores (C<_>).
 This path must be a writable directory.  It will be created if it does not
 already exist.  If a file called B<user_prefs> exists in this directory (note:
 B<not> in a C<.spamassassin> subdirectory!), it will be loaded as the user's
-preferences.  The Bayes databases for that user will be stored in this directory.
+preferences.  With B<-c>, the file will be created if it does not exist.
+The Bayes databases for that user will be stored in this directory.
 
 Note that this B<requires> that B<-x> is used, and cannot be combined with
 SQL- or LDAP-based configuration.
