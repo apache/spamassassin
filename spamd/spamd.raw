@@ -3259,7 +3259,7 @@ sub serverstarted {
 
 sub daemonize {
   # bug 8036 - ensure ps legacy name shows up as spamd even if command line call was perl path_to_spamd
-  $0 = 'spamd' unless would_log("dbg");
+  $0 = 'spamd';
 
   # be a nice daemon and chdir to the root so we don't block any
   # unmount attempts
