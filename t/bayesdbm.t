@@ -10,7 +10,7 @@ use Test::More;
 
 plan skip_all => "Long running tests disabled" unless conf_bool('run_long_tests');
 plan skip_all => "DB_File is unavailable" unless HAS_DB_FILE;
-plan tests => 54;
+plan tests => 57;
 
 tstprefs ("
   bayes_learn_to_journal 0
@@ -261,6 +261,14 @@ print "\treturned score: $score\n";
 ok($score =~ /\d/ && $score <= 1.0 && $score != .5);
 
 }
+
+# a timeout must not leave the database locked (bug 7363)
+$msgstatus = Mail::SpamAssassin::PerMsgStatus->new($sa, $mail);
+$msgstatus->{master_deadline} = time - 1;
+ok(getimpl->{store}->tie_db_writable());
+$msgstatus->check();
+ok($msgstatus->{deadline_exceeded});
+ok(!getimpl->{store}->db_writable());
 
 ok(getimpl->{store}->clear_database());
 

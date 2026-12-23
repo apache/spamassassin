@@ -428,6 +428,10 @@ sub check {
       $self->{is_spam} = $self->is_spam();
     }
   }
+
+  # a check that ended early may have left the databases locked (bug 7363)
+  $self->{main}->call_plugins("learner_close", { quiet => 1 })
+    unless $self->{main}->{learn_caller_will_untie};
 }
 
 sub check_timed {

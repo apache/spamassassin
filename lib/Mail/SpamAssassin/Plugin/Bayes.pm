@@ -450,7 +450,7 @@ sub learner_close {
   # do a sanity check here.  Weird things happen if we remain tied
   # after compiling; for example, spamd will never see that the
   # number of messages has reached the bayes-scanning threshold.
-  if ($self->{store}->db_readable()) {
+  if ($self->{store} && $self->{store}->db_readable()) {
     warn "bayes: oops! still tied to bayes DBs, untying\n" unless $quiet;
     $self->{store}->untie_db();
   }
