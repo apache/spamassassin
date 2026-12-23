@@ -1063,6 +1063,14 @@ sub _put_tokens {
   }
 
   my $rc = $sth->execute();
+  # try again if another process inserted one of the tokens first (bug 4642)
+  # or after a deadlock (bug 7014)
+  for (1..10) {
+    # unique_violation, deadlock_detected
+    last if $rc || $sth->state !~ /^(?:23505|40P01)$/;
+    $self->{_dbh}->rollback();
+    $rc = $sth->execute();
+  }
 
   unless ($rc) {
     dbg("bayes: _put_tokens: SQL error: ".$self->{_dbh}->errstr());
