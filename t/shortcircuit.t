@@ -3,7 +3,7 @@
 use lib '.'; use lib 't';
 use SATest; sa_t_init("shortcircuit");
 
-use Test::More tests => 21;
+use Test::More tests => 22;
 
 # ---------------------------------------------------------------------------
 
@@ -75,10 +75,12 @@ ok_all_patterns();
 
 %patterns = (
   ' 0.0 SHORTCIRCUIT Not all rules were run', 'shortcircuit rule desc',
+  'tests=SC_002,SHORTCIRCUIT shortcircuit=spam', 'stop at the rule that crosses the limit',
 );
 
 tstlocalrules ("
   $rules
+  shortcircuit SC_002  off
   shortcircuit_max_spam_score 15
 ");
 

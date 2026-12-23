@@ -247,9 +247,12 @@ will be higher then this value.
 The following tags are added to the set available for use in reports, headers
 etc.:
 
-  _SC_              shortcircuit status (classification and rule name)
-  _SCRULE_          rulename that caused the shortcircuit 
-  _SCTYPE_          shortcircuit classification ("spam", "ham", "default", "none")
+  _SC_              shortcircuit status (rule name and classification, or "no")
+  _SCRULE_          rulename that caused the shortcircuit, or "none"
+  _SCTYPE_          shortcircuit classification ("spam", "ham", or "no")
+
+If C<shortcircuit_min_ham_score> or C<shortcircuit_max_spam_score> caused the
+shortcircuit, only C<_SCTYPE_> shows it.
 
 =cut
 
@@ -270,23 +273,30 @@ sub hit_rule {
   # don't s/c if we're in compile_now()
   return if ($self->{am_compiling});
 
-  if((defined $conf->{shortcircuit_min_ham_score} and ($scan->{score} < $conf->{shortcircuit_min_ham_score})) or
-    (defined $conf->{shortcircuit_max_spam_score} and ($scan->{score} > $conf->{shortcircuit_max_spam_score}))) {
+  my $sctype = $conf->{shortcircuit}->{$rule};
+
+  # this hit is added to the score after this call (a sub-rule adds nothing)
+  my $total = $scan->{score};
+  $total += $score if index($rule, '__') != 0;
+
+  # a rule with a shortcircuit setting is handled below
+  if(!$sctype and
+    ((defined $conf->{shortcircuit_min_ham_score} and ($total < $conf->{shortcircuit_min_ham_score})) or
+    (defined $conf->{shortcircuit_max_spam_score} and ($total > $conf->{shortcircuit_max_spam_score})))) {
     $scan->{shortcircuited} = 1;
 
     # bug 5256: if we short-circuit, don't do auto-learning
     $scan->{disable_auto_learning} = 1;
-    $scan->{shortcircuit_type} = ($scan->{score} < 0 ? 'ham' : 'spam');
+    $scan->{shortcircuit_type} = ($total < 0 ? 'ham' : 'spam');
     if($scan->{shortcircuit_type} eq 'ham') {
-      dbg("shortcircuit: s/c due to shortcircuit_min_ham_score $conf->{shortcircuit_min_ham_score}, total score is $scan->{score}");
+      dbg("shortcircuit: s/c due to shortcircuit_min_ham_score $conf->{shortcircuit_min_ham_score}, total score is $total");
       $scan->got_hit('SHORTCIRCUIT', '', score => -0.001);
     } elsif($scan->{shortcircuit_type} eq 'spam') {
-      dbg("shortcircuit: s/c due to shortcircuit_max_spam_score $conf->{shortcircuit_max_spam_score}, total score is $scan->{score}");
+      dbg("shortcircuit: s/c due to shortcircuit_max_spam_score $conf->{shortcircuit_max_spam_score}, total score is $total");
       $scan->got_hit('SHORTCIRCUIT', '', score => 0.001);
     }
   }
 
-  my $sctype = $scan->{conf}->{shortcircuit}->{$rule};
   return unless $sctype;
 
   $scan->{shortcircuit_rule} = $rule;
