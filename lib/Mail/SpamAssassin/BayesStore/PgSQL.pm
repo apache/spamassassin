@@ -200,17 +200,21 @@ sub seen_put {
   my $sql = "INSERT INTO bayes_seen (id, msgid, flag)
              VALUES (?,?,?)";
   
+  # a line that fails must not undo the lines of a restore before it
+  $self->{_dbh}->do("SAVEPOINT seen_put") if $self->{_in_restore};
   my $rows = $self->{_dbh}->do($sql,
 			       undef,
 			       $self->{_userid}, $msgid, $flag);
   
   unless (defined($rows)) {
     dbg("bayes: seen_put: SQL error: ".$self->{_dbh}->errstr());
-    $self->{_dbh}->rollback();
+    $self->{_in_restore} ? $self->{_dbh}->do("ROLLBACK TO SAVEPOINT seen_put")
+      : $self->{_dbh}->rollback();
     return 0;
   }
 
   dbg("bayes: seen ($msgid) put");
+  $self->{_dbh}->do("RELEASE SAVEPOINT seen_put") if $self->{_in_restore};
   $self->{_dbh}->commit() unless $self->{_in_restore};
   return 1;
 }

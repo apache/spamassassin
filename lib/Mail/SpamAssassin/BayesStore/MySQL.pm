@@ -205,12 +205,12 @@ sub seen_put {
   
   unless (defined($rows)) {
     warn("bayes: seen_put: SQL error: ".$self->{_dbh}->errstr());
-    $self->{_dbh}->rollback();
+    $self->{_dbh}->rollback() unless $self->{_in_restore};
     return 0;
   }
 
   dbg("bayes: seen ($msgid) put");
-  $self->{_dbh}->commit();
+  $self->{_dbh}->commit() unless $self->{_in_restore};
   return 1;
 }
 
@@ -1011,7 +1011,7 @@ sub _put_token {
 
     unless ($rc) {
       warn("bayes: _put_token: SQL error: ".$self->{_dbh}->errstr());
-      $self->{_dbh}->rollback();
+      $self->{_dbh}->rollback() unless $self->{_in_restore};
       return 0;
     }
 
@@ -1071,7 +1071,7 @@ sub _put_token {
     }
   }
 
-  $self->{_dbh}->commit();
+  $self->{_dbh}->commit() unless $self->{_in_restore};
   return 1;
 }
 
