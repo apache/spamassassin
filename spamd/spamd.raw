@@ -1351,7 +1351,7 @@ kill("USR1",$originalparent) if ($opt{'daemonize'});
 
 # Fork off our children.
 for ( 1 .. $childlimit ) {
-  spawn();
+  spawn() or die "spamd: cannot start a child process\n";
 }
 
 if ($scaling) {
@@ -1376,15 +1376,19 @@ while (1) {
   do_sighup_restart()  if defined $got_sighup;
 
   for (my $i = keys %children; $i < $childlimit; $i++) {
-    spawn();
+    spawn() or last;  # the next turn of the main loop tries again
   }
 }
 
 # Kicks off a kid ...
+# Returns its process id, or nothing after a warning when that failed
 sub spawn {
   my $pid;
 
-  $backchannel->setup_backchannel_parent_pre_fork();
+  if (!eval { $backchannel->setup_backchannel_parent_pre_fork(); 1 }) {
+    warn "spamd: cannot start a child process: $@";
+    return;
+  }
 
   # block signal for fork
   my $sigset;
@@ -1395,7 +1399,11 @@ sub spawn {
   }    
 
   $pid = fork();
-  die "spamd: fork: $!" unless defined $pid;
+  if (!defined $pid) {
+    warn "spamd: cannot start a child process: fork: $!\n";
+    sigprocmask( POSIX::SIG_UNBLOCK(), $sigset )  if $sigset;
+    return;
+  }
 
   if ($pid) {
     ## PARENT
