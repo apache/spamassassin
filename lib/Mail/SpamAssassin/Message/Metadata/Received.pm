@@ -1432,8 +1432,10 @@ enough:
 
   # remove "::ffff:" prefix from IPv4-mapped-in-IPv6 addresses,
   # so we can treat them simply as IPv4 addresses
-  # (only handles 'alternative form', not 'preferred form' - to be improved)
   $ip =~ s/^0*:0*:(?:0*:)*ffff:(\d+\.\d+\.\d+\.\d+)$/$1/i;
+  # the same for one in hexadecimal, such as ::ffff:c000:201
+  $ip =~ s/^0*:0*:(?:0*:)*ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/
+    join('.', unpack('C4', pack('n2', hex($1), hex($2))))/xie;
 
   $by =~ s/\;$//;
 

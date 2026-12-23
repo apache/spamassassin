@@ -2,7 +2,7 @@
 
 use lib '.'; use lib 't';
 use SATest; sa_t_init("rcvd_parser");
-use Test::More tests => 180;
+use Test::More tests => 182;
 use strict;
 
 # format is:
@@ -171,6 +171,13 @@ my %data = (
 
   'from m165.4superdeals.biz (softdnserr [::ffff:64.235.238.165]) by mail.cs.helsinki.fi with esmtp; Sun, 17 Aug 2003 19:30:42 +0300' =>
   '[ ip=64.235.238.165 rdns= helo=m165.4superdeals.biz by=mail.cs.helsinki.fi ident= envfrom= id= auth= msa=0 ]',
+
+  # an IPv4-mapped IPv6 address in hexadecimal
+  'from b.example.net (b.example.net [IPv6:::ffff:ac7:32]) by a.example.org (Postfix) with ESMTP id 4ABC12DEG for <u@example.org>; Wed, 23 Dec 2026 00:59:00 +0000' =>
+  '[ ip=10.199.0.50 rdns=b.example.net helo=b.example.net by=a.example.org ident= envfrom= id=4ABC12DEG auth= msa=0 ]',
+
+  'from b.example.net (b.example.net [IPv6:0:0:0:0:0:FFFF:CB00:7109]) by a.example.org (Postfix) with ESMTP id 4ABC12DEG for <u@example.org>; Wed, 23 Dec 2026 00:59:00 +0000' =>
+  '[ ip=203.0.113.9 rdns=b.example.net helo=b.example.net by=a.example.org ident= envfrom= id=4ABC12DEG auth= msa=0 ]',
 
   'from hotmail.com (bay1-f95.bay1.hotmail.com [65.54.245.95]) by Daffy.timing.com;' =>
   '[ ip=65.54.245.95 rdns=bay1-f95.bay1.hotmail.com helo=hotmail.com by=Daffy.timing.com ident= envfrom= id= auth= msa=0 ]',
