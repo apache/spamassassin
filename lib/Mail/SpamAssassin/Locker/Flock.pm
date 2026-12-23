@@ -30,6 +30,7 @@ use Mail::SpamAssassin::Timeout;
 use File::Spec;
 use IO::File;
 use Fcntl qw(:DEFAULT :flock);
+use Errno qw(EAGAIN);
 
 our @ISA = qw(Mail::SpamAssassin::Locker);
 
@@ -47,6 +48,7 @@ sub new {
 sub safe_lock {
   my ($self, $path, $max_retries, $mode) = @_;
   my $is_locked = 0;
+  my $timed_out = 0;
   my @stat;
 
   $max_retries ||= 30;
@@ -80,6 +82,7 @@ sub safe_lock {
     # (not the sub's last statement, or a timeout dies "in cleanup")
     if (!$timer->run(sub { my $ok = flock($fh, LOCK_EX); $ok })) {
       if ($timer->timed_out) {
+        $timed_out = 1;
         dbg("locker: safe_lock: timed out after $max_retries seconds");
       } else {
         warn "locker: safe_lock: cannot obtain a lock on log file: $!";
@@ -106,6 +109,7 @@ sub safe_lock {
     die "locker: safe_lock: $eval_stat\n";
   }
 
+  $! = EAGAIN  if $timed_out;  # for the message of the caller
   return $is_locked;
 }
 
