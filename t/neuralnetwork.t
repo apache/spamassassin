@@ -12,7 +12,7 @@ use constant HAS_SQLITE => eval { require DBD::SQLite; 1 };
 use constant HAS_AI_FANN => eval { require AI::FANN; 1 };
 
 plan skip_all => 'AI::FANN not installed' unless HAS_AI_FANN;
-plan tests => 39;
+plan tests => 41;
 
 sub nn_reinit {
   my $extra = shift || '';
@@ -238,6 +238,26 @@ SKIP: {
   is($max->(), '1 1', 'SQLite backend: nor is one below the minimum counts');
   $learn_copy->('ham', 'data/nice/001', 4, '');
   is($max->(), '3 3', 'SQLite backend: the buffer is counted once');
+}
+
+# Forgetting a message removes all its tokens from the SQL vocabulary
+
+SKIP: {
+  skip 'DBD::SQLite not installed', 2 unless HAS_SQLITE;
+
+  nn_reinit("neuralnetwork_dsn dbi:SQLite:$userstate/NN/neural.db
+  neuralnetwork_retrain_interval 1");
+
+  my $spam_count = sub {
+    my $dbh = DBI->connect("dbi:SQLite:$userstate/NN/neural.db", "", "", { RaiseError => 1 });
+    return $dbh->selectrow_array("SELECT SUM(spam_count) FROM neural_vocabulary
+      WHERE keyword LIKE 'U*%' OR keyword LIKE 'D*%'");
+  };
+  salearnrun("-L --spam data/spam/001", undef);
+  salearnrun("-L --ham  data/nice/001", undef);
+  ok($spam_count->() > 0, 'SQLite backend: the tokens of URIs are learned');
+  salearnrun("-L --forget data/spam/001", undef);
+  is($spam_count->(), 0, 'SQLite backend: the tokens of URIs are forgotten');
 }
 
 # Verify NeuralNetwork training/classification works fully independent of

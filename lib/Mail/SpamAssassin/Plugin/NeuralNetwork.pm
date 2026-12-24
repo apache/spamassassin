@@ -958,13 +958,14 @@ sub forget_message {
       return;
     }
 
-    # the tokens of HTML and other parts need the handlers, as in learning
+    # the tokens of URIs, HTML and other parts need the metadata and the
+    # handlers, as in learning
     my $pms = Mail::SpamAssassin::PerMsgStatus->new($self->{main}, $msg);
-    $msg->apply_handlers($pms);
-    $pms->finish();
+    $pms->extract_message_metadata();
 
     # Decrement vocabulary counts for tokens in this message
-    my $tokens_ref = $self->_extract_features_from_message(undef, $conf, $msg);
+    my $tokens_ref = $self->_extract_features_from_message($pms, $conf, $msg);
+    $pms->finish();
 
     my $deleted_count = 0;
     # the vocabulary counts do not have the tokens of a buffered message yet
@@ -2241,7 +2242,8 @@ sub _flush_training_buffer {
 
 # Deletes the slot of a message from the SQL training buffer. A slot has no
 # message-id, so it is found by its tokens. The tokens of URIs are not compared,
-# since forget_message does not have them. Returns true if a slot was deleted.
+# since plugins may add other URIs when a message is scanned and auto-learned.
+# Returns true if a slot was deleted.
 sub _delete_from_training_buffer {
   my ($self, $flag, $tokens_ref) = @_;
   return 0 unless $self->{dbh} && ref($tokens_ref) eq 'ARRAY' && @$tokens_ref;
