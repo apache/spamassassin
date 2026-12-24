@@ -12,7 +12,7 @@ use constant HAS_SQLITE => eval { require DBD::SQLite; 1 };
 use constant HAS_AI_FANN => eval { require AI::FANN; 1 };
 
 plan skip_all => 'AI::FANN not installed' unless HAS_AI_FANN;
-plan tests => 30;
+plan tests => 36;
 
 sub nn_reinit {
   my $extra = shift || '';
@@ -159,6 +159,47 @@ SKIP: {
   my $slots = DBI->connect("dbi:SQLite:$userstate/NN/neural.db")->selectcol_arrayref(
     "SELECT COUNT(DISTINCT slot) FROM neural_training_buffer GROUP BY class ORDER BY class");
   is("@$slots", '3 1', 'SQLite backend: a correction moves the message to ham');
+}
+
+# SQL counts are per message and the vocabulary stays within the cap
+
+SKIP: {
+  skip 'DBD::SQLite not installed', 6 unless HAS_SQLITE;
+
+  nn_reinit("neuralnetwork_dsn dbi:SQLite:$userstate/NN/neural.db
+  neuralnetwork_retrain_interval 1
+  neuralnetwork_vocab_cap 60");
+
+  for my $i (1..3) {
+    salearnrun(sprintf("-L --spam data/spam/%03d", $i), undef);
+    salearnrun(sprintf("-L --ham  data/nice/%03d", $i), undef);
+  }
+  my $dbh = DBI->connect("dbi:SQLite:$userstate/NN/neural.db", "", "", { RaiseError => 1 });
+  my ($repeated, $wrong, $model) = $dbh->selectrow_array(
+    "SELECT SUM(total_count > docs_count), SUM(spam_count + ham_count > docs_count),
+            COUNT(model_position) FROM neural_vocabulary");
+  ok($repeated, 'SQLite backend: some terms are repeated in a message');
+  is($wrong, 0, 'SQLite backend: spam and ham counts are per message');
+  ok($model > 0 && $model <= 60, "SQLite backend: model vocabulary is within the cap ($model)");
+
+  # 20 spam and 20 ham learned: "both" terms are frequent but useless, the
+  # "rare" ones are in spam only, one of them counted by an older version
+  $dbh->do("DELETE FROM $_") for qw(neural_vocabulary neural_seen);
+  $dbh->do("INSERT INTO neural_seen VALUES ('u', ?, ?)", undef, $_, $_ % 2 ? 'S' : 'H') for 1..40;
+  my $ins = $dbh->prepare("INSERT INTO neural_vocabulary VALUES ('u', ?, ?, ?, ?, ?, ?)");
+  $ins->execute("both$_", 100, 20, 10, 10, undef) for 1..10;
+  $ins->execute('inmodel', 2, 2, 1, 1, 0);
+  $ins->execute('rare1', 8, 8, 8, 0, undef);
+  $ins->execute('rare2', 40, 10, 40, 0, undef);
+  my $nn = bless({ dbh => $dbh, main => { username => 'u',
+    conf => { neuralnetwork_vocab_cap => 10 } } }, 'Mail::SpamAssassin::Plugin::NeuralNetwork');
+  require Mail::SpamAssassin::Plugin::NeuralNetwork;
+  $nn->_prune_vocabulary_sql();
+  my %left = map { $_ => 1 } @{ $dbh->selectcol_arrayref("SELECT keyword FROM neural_vocabulary") };
+  ok($left{rare1} && $left{rare2}, 'SQLite backend: discriminative terms are kept');
+  ok($left{inmodel}, 'SQLite backend: terms of the model are kept');
+  is(scalar(keys %left), 10, 'SQLite backend: the other terms are pruned');
+  delete $nn->{dbh};
 }
 
 # Verify NeuralNetwork training/classification works fully independent of

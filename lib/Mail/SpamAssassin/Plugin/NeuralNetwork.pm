@@ -137,7 +137,8 @@ Maximum token length considered when building the vocabulary and feature vectors
 
 =item neuralnetwork_vocab_cap n (default: 10000)
 
-Maximum number of vocabulary terms to retain; least-frequent terms are pruned when exceeded.
+Maximum number of vocabulary terms to retain; the terms that best separate spam
+from ham (by chi-squared score) are kept when exceeded.
 Because the trained network is (by default) fully connected, its on-disk model size grows
 roughly as C<vocab_cap^1.5>, so raising this value has a superlinear effect on C<.model> file
 size. Values above 50000 are rejected.
@@ -1239,11 +1240,30 @@ sub _chi2_score {
   my ($spam, $ham, $total_spam, $total_ham) = @_;
   my $total = $total_spam + $total_ham;
   return 0 unless $total > 0;
+  # a term cannot be in more messages than there are, but SQL rows saved by
+  # older versions counted every occurrence
+  $spam = $total_spam if $spam > $total_spam;
+  $ham  = $total_ham  if $ham  > $total_ham;
   my $total_spam_noterm = $total_spam - $spam;
   my $total_ham_noterm = $total_ham  - $ham;
   my $denom = ($spam+$ham) * ($total - $spam - $ham) * $total_spam * $total_ham;
   return 0 unless $denom > 0;
   return ($total * ($spam*$total_ham_noterm - $ham*$total_spam_noterm)**2) / $denom;
+}
+
+# Returns the terms sorted from the most to the least discriminative
+# (chi-squared score, then total count).
+sub _rank_terms {
+  my ($terms, $spam_docs, $ham_docs) = @_;
+  my %scores = map {
+    $_ => _chi2_score($terms->{$_}{spam} || 0, $terms->{$_}{ham} || 0,
+                      $spam_docs || 1, $ham_docs || 1)
+  } keys %$terms;
+  return sort {
+    $scores{$b} <=> $scores{$a}
+      || ($terms->{$b}{total} || 0) <=> ($terms->{$a}{total} || 0)
+      || $a cmp $b
+  } keys %$terms;
 }
 
 # Prune vocabulary to keep only the top $vocab_cap terms ranked by chi-squared
@@ -1259,25 +1279,10 @@ sub _prune_vocabulary {
   # prune is triggered.
   my $prune_target = int($vocab_cap * 0.9) || 1;
 
-  my $spam_docs = $vocabulary->{_spam_count} || 1;
-  my $ham_docs  = $vocabulary->{_ham_count}  || 1;
-
   # Score every term by chi-squared discriminativeness and keep the best
-  my %scores;
-  for my $w (keys %{$terms}) {
-    $scores{$w} = _chi2_score(
-      $terms->{$w}{spam} || 0,
-      $terms->{$w}{ham}  || 0,
-      $spam_docs, $ham_docs
-    );
-  }
-
-  my %kept;
-  for my $w (sort { $scores{$b} <=> $scores{$a} } keys %{$terms}) {
-    last if scalar keys %kept >= $prune_target;
-    $kept{$w} = $terms->{$w};
-  }
-  my @pruned = grep { !exists $kept{$_} } keys %{$terms};
+  my @ranked = _rank_terms($terms, $vocabulary->{_spam_count}, $vocabulary->{_ham_count});
+  my @pruned = splice(@ranked, $prune_target);
+  my %kept = map { $_ => $terms->{$_} } @ranked;
   $vocabulary->{terms} = \%kept;
 
   if (@pruned && defined $self->{main}->{conf}->{neuralnetwork_dsn} && ($self->{main}->{conf}->{neuralnetwork_dsn} =~ /^dbi:/i)) {
@@ -2150,41 +2155,55 @@ sub _save_vocabulary_to_sql {
 }
 
 # Caps the SQL-backed vocabulary at neuralnetwork_vocab_cap rows per user,
-# keeping the highest total_count terms.
+# keeping the most discriminative terms.  Rows used by the trained model are
+# never deleted here: the next periodic retrain leaves out the ones that rank
+# too low, and they are deleted after that.
 sub _prune_vocabulary_sql {
   my ($self, $username) = @_;
   return unless $self->{dbh};
-  $username //= $self->{main}->{username};
+  $username = lc($username // $self->{main}->{username});
 
   my $vocab_cap = $self->{main}->{conf}->{neuralnetwork_vocab_cap};
   return unless $vocab_cap && $vocab_cap > 0;
 
   eval {
-    my $del_sql = "
-      DELETE FROM neural_vocabulary
-      WHERE username = ?
-        AND keyword NOT IN (
-          SELECT keyword FROM (
-            SELECT keyword FROM neural_vocabulary
-            WHERE username = ?
-            ORDER BY total_count DESC
-            LIMIT ?
-          ) AS keep_terms
-        )
-    ";
-    my $sth = $self->{dbh}->prepare($del_sql);
-    $sth->execute(lc($username), lc($username), $vocab_cap);
-    my $pruned = $sth->rows();
-    $pruned = 0 if !defined $pruned || $pruned < 0;
-    dbg("Pruned SQL vocabulary for user $username to $vocab_cap terms" .
-        ($pruned ? " (removed $pruned)" : ""));
+    my $dbh = $self->{dbh};
+    my ($count) = $dbh->selectrow_array(
+      "SELECT COUNT(*) FROM neural_vocabulary WHERE username = ?", undef, $username);
+    return 1 unless $count > $vocab_cap;
+
+    my ($spam_docs, $ham_docs) = $dbh->selectrow_array(
+      "SELECT SUM(CASE WHEN flag = 'S' THEN 1 ELSE 0 END),
+              SUM(CASE WHEN flag = 'H' THEN 1 ELSE 0 END)
+       FROM neural_seen WHERE username = ?", undef, $username);
+
+    my $rows = $dbh->selectall_arrayref(
+      "SELECT keyword, total_count, spam_count, ham_count, model_position
+       FROM neural_vocabulary WHERE username = ?", undef, $username);
+    my %terms = map {
+      $_->[0] => { total => $_->[1], spam => $_->[2], ham => $_->[3], pos => $_->[4] }
+    } @$rows;
+
+    # prune to 90% of the cap, as _prune_vocabulary does
+    my @ranked = _rank_terms(\%terms, $spam_docs, $ham_docs);
+    my @drop = grep { !defined $terms{$_}{pos} }
+                 splice(@ranked, int($vocab_cap * 0.9) || 1);
+
+    $dbh->begin_work();
+    my $sth = $dbh->prepare(
+      "DELETE FROM neural_vocabulary WHERE username = ? AND keyword = ?");
+    $sth->execute($username, $_) for @drop;
+    $dbh->commit();
+
     if (defined $self->{_vocab_cache}) {
       delete $self->{_vocab_cache}{$username};
       delete $self->{_vocab_cache_time}{$username};
     }
+    dbg("Pruned SQL vocabulary for user $username: removed " . scalar(@drop) . " of $count terms");
     1;
   } or do {
     my $err = $@ || 'unknown';
+    eval { $self->{dbh}->rollback() if !$self->{dbh}{AutoCommit} };
     dbg("Failed to prune SQL vocabulary: $err");
   };
 }
@@ -2200,7 +2219,9 @@ sub _merge_slots_to_vocabulary {
     my %seen;
     for my $tok (@{ $slot->{tokens} || [] }) {
       $deltas{$tok}{total} = ($deltas{$tok}{total} || 0) + 1;
-      $deltas{$tok}{docs}  = ($deltas{$tok}{docs}  || 0) + 1 unless $seen{$tok}++;
+      # the other counts are per message, not per occurrence
+      next if $seen{$tok}++;
+      $deltas{$tok}{docs}  = ($deltas{$tok}{docs}  || 0) + 1;
       if ($class eq 'spam') { $deltas{$tok}{spam} = ($deltas{$tok}{spam} || 0) + 1 }
       else                  { $deltas{$tok}{ham}  = ($deltas{$tok}{ham}  || 0) + 1 }
     }
@@ -2967,6 +2988,14 @@ sub _periodic_retrain_if_needed {
     my $vref = $self->_load_vocabulary_from_sql($username);
     my $terms = ref($vref) eq 'HASH' ? ($vref->{terms} || {}) : {};
     @current_vocab_keys = sort keys %$terms;
+    # Rows of the previous model are not pruned from SQL, so leave out the
+    # lowest ranked terms here to keep the vocabulary within the cap.
+    my $vocab_cap = $conf->{neuralnetwork_vocab_cap};
+    if ($vocab_cap > 0 && @current_vocab_keys > $vocab_cap) {
+      my @ranked = _rank_terms($terms, $vref->{_spam_count}, $vref->{_ham_count});
+      splice(@ranked, int($vocab_cap * 0.9) || 1);
+      @current_vocab_keys = sort @ranked;
+    }
     $current_vocab_size = scalar @current_vocab_keys;
   } else {
     my $vocab_path = File::Spec->catfile($nn_data_dir, 'vocabulary-' . $self->_user_file_part() . '.data');
@@ -2984,7 +3013,8 @@ sub _periodic_retrain_if_needed {
       "(interval=$retrain_interval, current_vocab_size=$current_vocab_size)");
 
   if ($current_vocab_size > 0) {
-    my ($fresh, $fresh_keys) = $self->_retrain_from_vocabulary($conf, $nn_data_dir, $current_vocab_size);
+    my ($fresh, $fresh_keys) = $self->_retrain_from_vocabulary(
+        $conf, $nn_data_dir, $current_vocab_size, \@current_vocab_keys);
     if (defined $fresh) {
       my @actual_keys = ($fresh_keys && @$fresh_keys) ? @$fresh_keys : @current_vocab_keys;
       my $actual_size = scalar @actual_keys;
