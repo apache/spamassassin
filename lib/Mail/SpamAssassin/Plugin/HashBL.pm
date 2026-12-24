@@ -521,19 +521,18 @@ sub _parse_emails {
     return $pms->{hashbl_email_cache}{$hdr};
   }
 
+  if (!exists $pms->{hashbl_welcomelist}) {
+    # recipient addresses from the fields that trusted relays added
+    %{$pms->{hashbl_welcomelist}} = map { lc($_->{address} // '') => 1 }
+        map { /^(?:X-Original-To|Apparently-To|Delivered-To|Envelope-To):(.*)/i ?
+                Mail::SpamAssassin::Util::parse_header_addresses($1) : () }
+        $pms->get('ALL-TRUSTED');
+    delete $pms->{hashbl_welcomelist}{''};
+  }
+
   if ($hdr eq 'ALLFROM') {
     my @emails = $pms->all_from_addrs();
     return $pms->{hashbl_email_cache}{$hdr} = \@emails;
-  }
-
-  if (!exists $pms->{hashbl_welcomelist}) {
-    %{$pms->{hashbl_welcomelist}} = map { lc($_) => 1 }
-        ( $pms->get("X-Original-To:addr"),
-          $pms->get("Apparently-To:addr"),
-          $pms->get("Delivered-To:addr"),
-          $pms->get("Envelope-To:addr"),
-        );
-    delete $pms->{hashbl_welcomelist}{''};
   }
 
   my $str = '';
