@@ -2090,7 +2090,7 @@ sub _save_vocabulary_to_sql {
   my ($self, $term_deltas, $username) = @_;
   return unless $self->{dbh} && defined $term_deltas && ref($term_deltas) eq 'HASH';
 
-  $username //= $self->{main}->{username};
+  $username = lc($username // $self->{main}->{username});
 
   eval {
     return unless scalar keys %{$term_deltas};
