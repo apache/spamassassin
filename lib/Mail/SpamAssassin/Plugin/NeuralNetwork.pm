@@ -188,6 +188,16 @@ Set to 0 to wait indefinitely.
 
 Delta value to apply to RPROP training replay loop.
 
+=item neuralnetwork_weight_prune_factor f (default: 0.5)
+
+After a periodic retrain, drop the vocabulary terms that have little influence
+on the network. A term is dropped when the L2 norm of its weights to the first
+hidden layer is below this factor multiplied by C<sqrt(hidden1 / inputs)>, where
+C<hidden1> is the number of neurons in the first hidden layer and C<inputs> is
+the number of vocabulary terms in the network. Higher values drop more terms.
+If any term is dropped, the network is retrained a second time on the remaining
+terms. Set to 0 to disable pruning.
+
 =item neuralnetwork_retrain_interval n (default: 100)
 
 Number of successful learn_message calls between forced full retrains of the
@@ -1573,55 +1583,64 @@ sub _rename_or_copy {
   return copy($src, $dst) && unlink($src);
 }
 
-# Returns indices of inputs whose L2 norm of outgoing weights to hidden-1
-# meets or exceeds $threshold. Reads weights via a temp FANN save file since
-# AI::FANN does not expose a direct weight-access API.
+# Returns the number of hidden-1 neurons and the indices of inputs whose L2
+# norm of outgoing weights to hidden-1 meets or exceeds $factor times
+# sqrt(hidden1/inputs).  The topology is read from a temp FANN save file since
+# AI::FANN does not expose a direct weight-access API.  The network may be
+# sparse, so every connection is mapped using its recorded source neuron.
+# Returns all inputs if the model cannot be parsed.
 sub _prune_inputs_by_weight_norm {
-  my ($network, $num_input, $num_hidden1, $threshold) = @_;
+  my ($network, $num_input, $factor) = @_;
+  my @all = (0 .. $num_input - 1);
 
   my ($tmpfile, $fh) = Mail::SpamAssassin::Util::secure_tmpfile();
   unless (defined $tmpfile) {
     dbg("_prune_inputs_by_weight_norm: could not create temp file");
-    return 0 .. $num_input - 1;
+    return (0, @all);
   }
   close $fh;
-  my $save_ok = eval { $network->save($tmpfile); 1 };
-  unless ($save_ok) {
-    dbg("_prune_inputs_by_weight_norm: save failed: " . ($@ || 'unknown'));
-    unlink $tmpfile;
-    return 0 .. $num_input - 1;
-  }
 
-  my $conn_line;
-  open(my $rfh, '<', $tmpfile) or do {
-    dbg("_prune_inputs_by_weight_norm: open failed: $!");
-    unlink $tmpfile;
-    return 0 .. $num_input - 1;
-  };
-  while (<$rfh>) { if (/^connections/) { $conn_line = $_; last } }
-  close $rfh;
-  unlink $tmpfile;
-
-  unless (defined $conn_line) {
-    dbg("_prune_inputs_by_weight_norm: no connections line in saved model");
-    return 0 .. $num_input - 1;
-  }
-
-  my @weights = ($conn_line =~ /\([^,]+,\s*([-+eE\d.]+)\)/g);
-  # Connections are grouped by destination hidden-1 neuron.
-  # Group h occupies positions h*(num_input+1) .. (h+1)*(num_input+1)-1.
-  # Position i within each group is weight from input i.
-  my @norms;
-  for my $i (0 .. $num_input - 1) {
-    my $sq = 0;
-    for my $h (0 .. $num_hidden1 - 1) {
-      my $w = $weights[$h * ($num_input + 1) + $i] // 0;
-      $sq += $w * $w;
+  my %line;
+  my $ok = eval {
+    $network->save($tmpfile);
+    open(my $rfh, '<', $tmpfile) or die "open failed: $!";
+    while (<$rfh>) {
+      $line{$1} = $_ if /^(layer_sizes|neurons|connections)\b/;
     }
-    $norms[$i] = sqrt($sq);
+    close $rfh;
+    1;
+  };
+  my $err = $@;
+  unlink $tmpfile;
+  unless ($ok && keys %line == 3) {
+    dbg("_prune_inputs_by_weight_norm: cannot read saved model: " . ($err || 'missing data'));
+    return (0, @all);
   }
 
-  return grep { $norms[$_] >= $threshold } 0 .. $num_input - 1;
+  # layer sizes and source indices include the bias neuron of each layer
+  my ($sizes) = $line{layer_sizes} =~ /=\s*([\d ]+)/;
+  my @layers = split ' ', ($sizes // '');
+  my @fan_in = ($line{neurons} =~ /\((\d+),/g);
+  my @conns  = ($line{connections} =~ /\((\d+),\s*([-+eE\d.]+)\)/g);
+  unless (@layers >= 3 && $layers[0] == $num_input + 1) {
+    dbg("_prune_inputs_by_weight_norm: unexpected network topology");
+    return (0, @all);
+  }
+  my $num_hidden1 = $layers[1] - 1;
+
+  # input neurons have no incoming connections, so hidden-1 comes first
+  my @sq = (0) x $num_input;
+  my $pos = 0;
+  for my $n ($layers[0] .. $layers[0] + $num_hidden1 - 1) {
+    for (1 .. $fan_in[$n] // 0) {
+      my ($src, $w) = @conns[$pos, $pos + 1];
+      $pos += 2;
+      $sq[$src] += $w * $w if defined $w && $src < $num_input;
+    }
+  }
+
+  my $thresh = $factor * sqrt($num_hidden1 / $num_input);
+  return ($num_hidden1, grep { sqrt($sq[$_]) >= $thresh } @all);
 }
 
 sub _check_neuralnetwork {
@@ -2972,16 +2991,11 @@ sub _periodic_retrain_if_needed {
 
       my $prune_factor = $conf->{neuralnetwork_weight_prune_factor};
       if ($prune_factor > 0) {
-        my $nh1 = int(sqrt($current_vocab_size) + 0.5);
-        $nh1 = 8 if $nh1 < 8;
-        my $init_norm    = sqrt($nh1 / $current_vocab_size);
-        my $prune_thresh = $prune_factor * $init_norm;
-        my @keep_idx     = _prune_inputs_by_weight_norm($fresh, $current_vocab_size, $nh1, $prune_thresh);
-        my $pruned       = $current_vocab_size - scalar @keep_idx;
-        dbg(sprintf("Periodic retrain weight-norm prune: thresh=%.4f pruned=%d/%d",
-            $prune_thresh, $pruned, $current_vocab_size));
+        my ($nh1, @keep_idx) = _prune_inputs_by_weight_norm($fresh, $actual_size, $prune_factor);
+        my $pruned = $actual_size - scalar @keep_idx;
+        dbg("Periodic retrain weight-norm prune: hidden1=$nh1 pruned=$pruned/$actual_size");
         if ($pruned > 0 && $pruned < $current_vocab_size) {
-          my @pruned_keys        = @current_vocab_keys[@keep_idx];
+          my @pruned_keys = @actual_keys[@keep_idx];
           my ($pruned_fresh, $pruned_fresh_keys) = $self->_retrain_from_vocabulary(
               $conf, $nn_data_dir, scalar @pruned_keys, \@pruned_keys);
           if (defined $pruned_fresh) {
