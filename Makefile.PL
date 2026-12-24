@@ -328,7 +328,7 @@ $makefile{META_MERGE} = {
         'Net::CIDR::Lite' =>           0,
         'BSD::Resource' =>             0,
         'Archive::Zip' =>              1.34,
-        'Email::Address::XS' =>        0,
+        'Email::Address::XS' =>        1.01,
         'Mail::DMARC' =>               0,
       },
     },
