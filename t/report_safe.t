@@ -3,7 +3,7 @@
 use lib '.'; use lib 't';
 use SATest; sa_t_init("report_safe");
 
-use Test::More tests => 8;
+use Test::More tests => 10;
 
 # ---------------------------------------------------------------------------
 
@@ -45,6 +45,13 @@ my $message;
 %patterns = ('X-Spam-Status: Yes' => 'XSS_Yes', 'X-Spam-Prev-Subject: this is a test' => 'XSS_Prev_Subject');
 %anti_patterns = ($original => P_1, 'X-Spam-Status: No' => 'XSS_No');
 tstprefs ("report_safe 0\n");
+sarun ("-L < $test", \&patterns_run_cb);
+ok_all_patterns();
+
+# bug 4644: remove_header before report_safe
+%patterns = ('X-Spam-Status: Yes' => 'XSS_Yes');
+%anti_patterns = ('X-Spam-Report:' => 'XSS_Report');
+tstprefs ("remove_header all Report\nreport_safe 0\n");
 sarun ("-L < $test", \&patterns_run_cb);
 ok_all_patterns();
 

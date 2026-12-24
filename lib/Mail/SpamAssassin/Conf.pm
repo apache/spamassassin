@@ -1118,6 +1118,8 @@ determine that SpamAssassin is running.
       if (($type eq "spam") || ($type eq "all")) {
         $self->{headers_spam} =
           [ grep { lc($_->[0]) ne $name } @{$self->{headers_spam}} ];
+        # keep a later report_safe 0 from adding it back
+        $self->{report_header_removed} = 1  if $name eq "report";
       }
     }
   });
@@ -1173,8 +1175,8 @@ original message.
 If this option is set to 0, incoming spam is only modified by adding
 some C<X-Spam-> headers and no changes will be made to the body.  In
 addition, a header named B<X-Spam-Report> will be added to spam.  You
-can use the B<remove_header> option to remove that header after setting
-B<report_safe> to 0.
+can use the B<remove_header> option, before or after B<report_safe>, to
+remove that header.
 
 See B<report_safe_copy_headers> if you want to copy headers from
 the original mail into tagged messages.
@@ -1195,7 +1197,7 @@ the original mail into tagged messages.
       }
 
       $self->{report_safe} = int($value);
-      if (! $self->{report_safe} &&
+      if (! $self->{report_safe} && ! $self->{report_header_removed} &&
           ! (grep { lc($_->[0]) eq "report" } @{$self->{headers_spam}}) ) {
         push(@{$self->{headers_spam}}, ["Report", "_REPORT_"]);
       }
@@ -5364,6 +5366,7 @@ sub new {
   $self->{user_defined_rules} = { };
   $self->{headers_spam} = [ ];
   $self->{headers_ham} = [ ];
+  $self->{report_header_removed} = 0;
 
   $self->{bayes_ignore_header} = { };
   $self->{bayes_ignore_from} = { };
