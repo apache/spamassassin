@@ -321,7 +321,7 @@ our @OPTIONAL_MODULES = (
 },
 {
   module => 'Email::Address::XS',
-  version => 0,
+  version => '1.01',
   desc => 'Email::Address::XS is used to parse email addresses from header
   fields like To/From/cc, per RFC 5322. If installed, it may additionally
   be used by internal parser to process complex lists.',

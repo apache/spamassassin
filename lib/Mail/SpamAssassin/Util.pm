@@ -2606,7 +2606,7 @@ BEGIN {
   # By default internal is preferred, will defer for some cases
   $header_address_parser = untaint_var($ENV{'SA_HEADER_ADDRESS_PARSER'});
   if ((!defined $header_address_parser || $header_address_parser eq '2') &&
-       eval 'use Email::Address::XS; 1;') {
+       eval 'use Email::Address::XS 1.01; 1;') {
     $email_address_xs = 1;
     if (version->parse(Email::Address::XS->VERSION) < version->parse(1.02)) {
       $email_address_xs_fix_address = 1;
