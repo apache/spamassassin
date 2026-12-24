@@ -992,6 +992,7 @@ sub check_for_to_in_subject {
 
   my $full_to = $pms->get('To:addr');
   return 0 unless $full_to ne '';
+  $full_to =~ s/^"([^"\\]*)"\@/$1\@/;  # "user"@domain is user@domain
 
   my $subject = $pms->get('Subject');
 
