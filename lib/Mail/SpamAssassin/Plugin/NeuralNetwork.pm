@@ -669,6 +669,11 @@ sub _learn_message {
   my $msg = $params->{msg};
   my $conf = $self->{main}->{conf};
 
+  # autolearn may have been called for another message, which was not learned
+  my $last_pms = delete $self->{last_pms};
+  my $autolearn = delete $self->{autolearn} && ($last_pms->{msg} // 0) == $msg;
+  undef $last_pms unless $autolearn;
+
   return unless $conf->{use_neuralnetwork};
   unless ($HAS_AI_FANN) {
     dbg("AI::FANN is not installed, skipping training");
@@ -682,9 +687,6 @@ sub _learn_message {
   my $train_epochs = $conf->{neuralnetwork_train_epochs};
   my $train_algorithm = $conf->{neuralnetwork_train_algorithm};
   my @training_data;
-  my $autolearn = defined $self->{autolearn};
-  my $last_pms  = $self->{last_pms};
-  $self->{last_pms} = $self->{autolearn} = undef;
 
   if ($autolearn && !$conf->{neuralnetwork_autolearn}) {
     dbg("autolearning disabled, quitting");
