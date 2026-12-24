@@ -92,8 +92,10 @@ sub handler { # -: c
     if ($self->cfg->{satimeout}) {
       local $SIG{ALRM} = sub { die 'child processing timeout' };
       alarm $self->cfg->{satimeout};
-      $self->pass_through_sa; # do the checking
+      my $ok = eval { $self->pass_through_sa; 1 }; # do the checking
+      my $err = $@;
       alarm 0;
+      die $err if !$ok;
     }
     else {
       $self->pass_through_sa; # do the checking
