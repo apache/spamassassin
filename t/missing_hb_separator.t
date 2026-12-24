@@ -6,7 +6,7 @@ use lib '.'; use lib 't';
 use SATest; sa_t_init("missing_hb_separator");
 use Mail::SpamAssassin;
 
-use Test::More tests => 13;
+use Test::More tests => 14;
 
 # initialize SpamAssassin
 my $sa = create_saobj({
@@ -123,9 +123,13 @@ $mail->finish();
 
 #####
 
+# a "--" line of header field form is a header field, as mail servers read
+# it: a boundary with a colon, as Postfix and Exim deliver it
+
 @msg = ('Content-Type: multipart/related; boundary="foobar:"'."\n",
 	"--foobar:\n",
 	"Content-Type: text/plain\n",
+	"\n",
 	"XJS*C4JDBQADN1.NSBN3*2IDNEN*GTUBE-STANDARD-ANTI-UBE-TEST-EMAIL*C.34X\n",
 	"--foobar:--\n");
 $mail = $sa->parse(\@msg, 1);
@@ -133,11 +137,36 @@ $status = $sa->check($mail);
 
 $result = 0;
 foreach (@{$status->{test_names_hit}}) {
-  $result++ if ($_ eq 'MISSING_HB_SEP' || $_ eq 'GTUBE');
+  $result++ if ($_ eq 'GTUBE');
+  $result-- if ($_ eq 'MISSING_HB_SEP');
 }
 
-ok ( $result == 2 );
-ok ( $mail->{body_parts}->[0]->{rendered} eq "XJS*C4JDBQADN1.NSBN3*2IDNEN*GTUBE-STANDARD-ANTI-UBE-TEST-EMAIL*C.34X" );
+ok ( $result == 1 );
+ok ( defined $mail->get_header('--foobar') );
+
+$status->finish();
+$mail->finish();
+
+
+#####
+
+# the other forms that a mail server (Exim) delivers as a header field: bytes
+# above 127 in the name, VT, FF or CR before the colon, the colon on a
+# continuation line, an empty name
+
+@msg = ("--x\xe9: y\n", "x1\x0b: y\n", "x2\x0c: y\n", "x3\r: y\n",
+	"--x4\n", " : y\n", ": y\n",
+	"X-Message-Info: foo\n", "\n", "hello\n");
+$mail = $sa->parse(\@msg, 1);
+$status = $sa->check($mail);
+
+$result = 0;
+foreach (@{$status->{test_names_hit}}) {
+  $result++ if ($_ eq 'X_MESSAGE_INFO');
+  $result-- if ($_ eq 'MISSING_HB_SEP');
+}
+
+ok ( $result == 1 );
 
 $status->finish();
 $mail->finish();

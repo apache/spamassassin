@@ -271,6 +271,20 @@ sub new {
   # Go through all the header fields of the message
   my $hdr_errors = 0;
   my $header;
+  # A line is a header field if a mail server reads it as one.  Postfix takes
+  # a name of printable ASCII, then blanks, then a colon.  Exim also takes
+  # bytes above 127 in the name, an empty name and VT, FF and CR as blanks.
+  # For Exim the colon may stand on a continuation line.
+  my $is_field = sub {
+    return 1 if $_[0] =~ /^(?:[\041-\071\073-\176\200-\377]+[ \t\013\014\015]*)?:/;
+    return 0 if $_[0] !~ /^[\041-\071\073-\176\200-\377]+[ \t\013\014\015]*\012?\z/;
+    for my $next (@message) {
+      return 1 if $next =~ /^[ \t][ \t\013\014\015]*:/;
+      return 0 if $next !~ /^[ \t][ \t\013\014\015]*\012?\z/;
+    }
+    return 0;
+  };
+
   for (;;) {
     # make sure not to lose the last header field when there is no body
     my $eof = !@message;
@@ -330,7 +344,8 @@ sub new {
 	}
 	last;
       }
-      elsif ($current =~ /^--/) {  # mime boundary encountered, bail out
+      # a "--" line that is not a header field is a mime boundary, bail out
+      elsif ($current =~ /^--/ && !$is_field->($current)) {
 	$self->{'missing_head_body_separator'} = 1;
 	unshift(@message, $current);
  	last;
@@ -338,11 +353,7 @@ sub new {
       # should we assume entering a body on encountering invalid header field?
       else {
         # no re "strict";  # since perl 5.21.8: Ranges of ASCII printables...
-        if ($current !~ /^[\041-\071\073-\176]+[ \t]*:/) {
-	  # A field name MUST be composed of printable US-ASCII characters
-	  # (i.e., characters that have values between 33 (041) and 126 (176),
-	  # inclusive), except colon (072). Obsolete header field syntax
-	  # allowed WSP before a colon.
+        if (!$is_field->($current)) {
 	  if (++$hdr_errors <= 3) {
 	    # just consume but ignore a few invalid header fields
 	  } else {  # enough is enough...
