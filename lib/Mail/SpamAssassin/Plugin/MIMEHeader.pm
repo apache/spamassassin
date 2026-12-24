@@ -160,16 +160,19 @@ sub set_config {
       # be defined
       my $evalfn = "_mimeheader_eval_$rulename";
 
-      # don't redefine the subroutine if it already exists!
-      # this causes lots of annoying warnings and such during things like
-      # "make test".
-      return if (defined &{'Mail::SpamAssassin::Plugin::MIMEHeader::'.$evalfn});
-
       $self->{parser}->add_test($rulename, $evalfn."()",
                 $Mail::SpamAssassin::Conf::TYPE_BODY_EVALS);
 
       # Support named regex captures
       $self->{parser}->parse_captures($rulename, $rec);
+
+      $pluginobj->register_eval_rule($evalfn)
+        unless exists $self->{eval_plugins}->{$evalfn};
+
+      # don't redefine the subroutine if it already exists!
+      # this causes lots of annoying warnings and such during things like
+      # "make test".
+      return if (defined &{'Mail::SpamAssassin::Plugin::MIMEHeader::'.$evalfn});
 
       # evalfn/rulename safe, sanitized by $RULENAME_RE
       my $evalcode = '
@@ -185,8 +188,6 @@ sub set_config {
         warn "mimeheader: plugin error: $eval_stat\n";
         return $Mail::SpamAssassin::Conf::INVALID_VALUE;
       };
-
-      $pluginobj->register_eval_rule($evalfn);
 
       push @TEMPORARY_METHODS, "Mail::SpamAssassin::Plugin::MIMEHeader::${evalfn}";
     }
