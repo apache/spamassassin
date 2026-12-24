@@ -108,7 +108,7 @@ sub load {
      1;
    } or do {
      my $eval_stat = $@ ne '' ? $@ : "errno=$!";  chomp $eval_stat;
-     if ($conf->{user_scores_fail_to_global}) {
+     if ($conf->{user_scores_fallback_to_global}) {
        info("ldap: failed to load user (%s) scores from LDAP server, ".
             "using a global default: %s", $username, $eval_stat);
        return 1;
