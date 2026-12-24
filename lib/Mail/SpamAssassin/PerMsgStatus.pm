@@ -677,6 +677,7 @@ sub learn_timed {
 
   # reset learner options to their original values
   $self->{main}->init_learner($orig_learner);
+  delete $self->{main}->{learning};  # init_learner has set it again
 
   if (defined $eval_stat) {
     dbg("learn: auto-learning failed: $eval_stat");
