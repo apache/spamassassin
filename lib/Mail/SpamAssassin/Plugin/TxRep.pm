@@ -1222,9 +1222,9 @@ Maximum TxRep score, used to limit TxRep score adjustments.
 ###########################################################################
 sub _message {
 ###########################################################################
-  my ($self, $value, $msg) = @_;
-  print "SpamAssassin TxRep: $value\n" if ($msg);
-  dbg("TxRep: $value");
+  my ($self, $cli_p, $msg) = @_;
+  print "SpamAssassin TxRep: $msg\n" if ($cli_p);
+  dbg("TxRep: $msg");
 }
 
 
@@ -1260,6 +1260,8 @@ sub _fn_envelope {
     $sign =~ s/^.*,//g;
     $id   =~ s/,.*$//g;
   }
+  # a scan stores the SPF tag with the domain (bug 7764)
+  $sign .= "-$1"  if defined $sign && $sign eq 'spf' && $id =~ /([^@]+)$/;
 
   # simplified regex used for IP detection (possible FP at a domain is not critical)
   if ($id !~ /\./ && $self->{conf}->{txrep_weight_helo}) 
@@ -1312,8 +1314,13 @@ DKIM signing domain or the tag 'spf' after the ID in the following way:
  spamassassin --add-addr-to-blocklist=spamming.biz,spf
  spamassassin --add-addr-to-welcomelist=friend@good.org,good.org
 
+The tag 'spf' stands for an SPF pass of the domain in the ID. For an envelope
+sender in another domain, append 'spf-' and that domain:
+
+ spamassassin --add-addr-to-welcomelist=friend@good.org,spf-bounce.example.com
+
 When a message contains both a DKIM signature and an SPF pass, the DKIM
-signature takes the priority, so the record bound to the 'spf' tag won't 
+signature takes the priority, so a record bound to an SPF pass won't
 be checked. Only email addresses and domains can be bound to DKIM or SPF.
 Records of IP addresses and HELO names are always without DKIM/SPF.
 
