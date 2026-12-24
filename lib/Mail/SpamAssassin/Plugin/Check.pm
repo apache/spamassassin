@@ -732,7 +732,7 @@ sub do_head_tests {
                 $whlast = 'last if ++$hits >= '.untaint_var($1).';';
               }
             }
-            $expr = '$hval '.$op.' /$test_qr/'.$matchg.'p';
+            $expr = '$hval '.$op.' /$test_qr/'.$matchg.$self->once_flag($conf, $rulename).'p';
           }
 
           # Make sure rule is marked ready for meta rules
@@ -807,7 +807,7 @@ sub do_body_tests {
       $sub .= '
         pos $l = 0;
         '.$self->hash_line_for_rule($pms, $rulename).'
-        while ($l =~ /$test_qr/gp) {
+        while ($l =~ /$test_qr/g'.$self->once_flag($conf, $rulename).'p) {
           '.$self->capture_plugin_code().'
           $self->got_hit(q{'.$rulename.'}, "BODY: ", ruletype => "body");
           '. $self->hit_rule_plugin_code($pms, $rulename, "body", "") . '
@@ -829,7 +829,7 @@ sub do_body_tests {
       }
       $sub .= '
         '.$self->hash_line_for_rule($pms, $rulename).'
-        if ($l =~ /$test_qr/p) {
+        if ($l =~ /$test_qr/'.$self->once_flag($conf, $rulename).'p) {
           '.$self->capture_plugin_code().'
           $self->got_hit(q{'.$rulename.'}, "BODY: ", ruletype => "body");
           '. $self->hit_rule_plugin_code($pms, $rulename, "body", "last") .'
@@ -885,7 +885,7 @@ sub do_uri_tests {
       uri_'.$loopid.': foreach my $l (@_) {
         pos $l = 0;
         '.$self->hash_line_for_rule($pms, $rulename).'
-        while ($l =~ /$test_qr/gp) {
+        while ($l =~ /$test_qr/g'.$self->once_flag($conf, $rulename).'p) {
            '.$self->capture_plugin_code().'
            $self->got_hit(q{'.$rulename.'}, "URI: ", ruletype => "uri");
            '. $self->hit_rule_plugin_code($pms, $rulename, "uri", "") . '
@@ -897,7 +897,7 @@ sub do_uri_tests {
       $sub .= '
       foreach my $l (@_) {
         '.$self->hash_line_for_rule($pms, $rulename).'
-          if ($l =~ /$test_qr/p) {
+          if ($l =~ /$test_qr/'.$self->once_flag($conf, $rulename).'p) {
            '.$self->capture_plugin_code().'
            $self->got_hit(q{'.$rulename.'}, "URI: ", ruletype => "uri");
            '. $self->hit_rule_plugin_code($pms, $rulename, "uri", "last") .'
@@ -951,7 +951,7 @@ sub do_rawbody_tests {
       rawbody_'.$loopid.': foreach my $l (@_) {
         pos $l = 0;
         '.$self->hash_line_for_rule($pms, $rulename).'
-        while ($l =~ /$test_qr/gp) {
+        while ($l =~ /$test_qr/g'.$self->once_flag($conf, $rulename).'p) {
            '.$self->capture_plugin_code().'
            $self->got_hit(q{'.$rulename.'}, "RAW: ", ruletype => "rawbody");
            '. $self->hit_rule_plugin_code($pms, $rulename, "rawbody", "") . '
@@ -964,7 +964,7 @@ sub do_rawbody_tests {
       $sub .= '
       foreach my $l (@_) {
         '.$self->hash_line_for_rule($pms, $rulename).'
-        if ($l =~ /$test_qr/p) {
+        if ($l =~ /$test_qr/'.$self->once_flag($conf, $rulename).'p) {
            '.$self->capture_plugin_code().'
            $self->got_hit(q{'.$rulename.'}, "RAW: ", ruletype => "rawbody");
            '. $self->hit_rule_plugin_code($pms, $rulename, "rawbody", "last") . '
@@ -1403,6 +1403,15 @@ sub ran_rule_plugin_code {
   }
 
   return $code;
+}
+
+# The /o flag saves a check of the pattern at every line. The pattern of a rule
+# with %{TAGNAME} changes with each message and that of a user's rule with
+# each user, so they cannot have the flag.
+sub once_flag {
+  my ($self, $conf, $rulename) = @_;
+  return exists $conf->{capture_template_rules}->{$rulename} ||
+    exists $conf->{user_defined_rules}->{$rulename} ? '' : 'o';
 }
 
 sub capture_rules_replace {
