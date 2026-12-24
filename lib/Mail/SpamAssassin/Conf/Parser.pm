@@ -1031,23 +1031,18 @@ sub finish_parsing {
 sub expand_ruleglob {
   my ($self, $ruleglob, $rulename) = @_;
   my $expanded;
-  if (exists $self->{ruleglob_cache}{$ruleglob}) {
-    $expanded = $self->{ruleglob_cache}{$ruleglob};
+  my $reglob = $ruleglob;
+  $reglob =~ s/\?/./g;
+  $reglob =~ s/\*/.*?/g;
+  # Glob rules, but do not match ourselves..
+  my @rules = grep {/^${reglob}$/ && $_ ne $rulename} keys %{$self->{conf}->{scores}};
+  if (@rules) {
+    $expanded = join('+', sort @rules);
   } else {
-    my $reglob = $ruleglob;
-    $reglob =~ s/\?/./g;
-    $reglob =~ s/\*/.*?/g;
-    # Glob rules, but do not match ourselves..
-    my @rules = grep {/^${reglob}$/ && $_ ne $rulename} keys %{$self->{conf}->{scores}};
-    if (@rules) {
-      $expanded = join('+', sort @rules);
-    } else {
-      $expanded = '0';
-    }
+    $expanded = '0';
   }
   my $logstr = $expanded eq '0' ? 'no matches' : $expanded;
   dbg("rules: meta $rulename rules_matching($ruleglob) expanded: $logstr");
-  $self->{ruleglob_cache}{$ruleglob} = $expanded;
   return " ($expanded) ";
 }
 
