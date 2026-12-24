@@ -76,7 +76,7 @@ sub info { my $msg = shift; Mail::SpamAssassin::Logger::info("NeuralNetwork: $ms
 sub finish {
   my $self = shift;
 
-  if ($self->{dbh}) {
+  if ($self->{dbh} && ($self->{_dbh_pid} || 0) == $$) {
     eval {
       local $SIG{PIPE} = 'IGNORE';
       $self->{dbh}->disconnect();
@@ -1912,11 +1912,10 @@ sub _init_sql_connection {
   my ($self, $conf) = @_;
 
   # Reconnect in each child process to prevent SQL protocol state corruption
+  # Do not disconnect an inherited handle: that would close the session which
+  # the parent still owns.  InactiveDestroy makes dropping it safe.
   if ($self->{dbh} && ($self->{_dbh_pid} || 0) != $$) {
-    eval {
-      local $SIG{PIPE} = 'IGNORE';
-      $self->{dbh}->disconnect();
-    };
+    $self->{dbh}{InactiveDestroy} = 1;
     undef $self->{dbh};
   }
 
