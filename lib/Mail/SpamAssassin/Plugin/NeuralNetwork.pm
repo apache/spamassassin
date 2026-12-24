@@ -2983,9 +2983,16 @@ sub _periodic_retrain_if_needed {
     # Buffer rows are kept intact for use as the training batch inside
     # _retrain_from_vocabulary; they are deleted after all retrains complete.
     my $meta = $self->_load_meta($conf);
-    $self->_flush_training_buffer($meta->{_tbuf})
-      if ref($meta->{_tbuf}) eq 'HASH';
+    # Flush only if the retrain can consume the buffer: it needs messages of
+    # both classes and the minimum counts.  Otherwise the rows are kept and the
+    # next learn would add them to the vocabulary again.
     my $vref = $self->_load_vocabulary_from_sql($username);
+    if (@{ $meta->{_tbuf}{spam} } && @{ $meta->{_tbuf}{ham} }
+        && $vref->{_spam_count} >= $conf->{neuralnetwork_min_spam_count}
+        && $vref->{_ham_count}  >= $conf->{neuralnetwork_min_ham_count}) {
+      $self->_flush_training_buffer($meta->{_tbuf});
+      $vref = $self->_load_vocabulary_from_sql($username);
+    }
     my $terms = ref($vref) eq 'HASH' ? ($vref->{terms} || {}) : {};
     @current_vocab_keys = sort keys %$terms;
     # Rows of the previous model are not pruned from SQL, so leave out the

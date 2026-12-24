@@ -12,7 +12,7 @@ use constant HAS_SQLITE => eval { require DBD::SQLite; 1 };
 use constant HAS_AI_FANN => eval { require AI::FANN; 1 };
 
 plan skip_all => 'AI::FANN not installed' unless HAS_AI_FANN;
-plan tests => 36;
+plan tests => 39;
 
 sub nn_reinit {
   my $extra = shift || '';
@@ -200,6 +200,44 @@ SKIP: {
   ok($left{inmodel}, 'SQLite backend: terms of the model are kept');
   is(scalar(keys %left), 10, 'SQLite backend: the other terms are pruned');
   delete $nn->{dbh};
+}
+
+# The training buffer is added to the SQL vocabulary only once
+
+SKIP: {
+  skip 'DBD::SQLite not installed', 3 unless HAS_SQLITE;
+
+  nn_reinit("neuralnetwork_dsn dbi:SQLite:$userstate/NN/neural.db
+  neuralnetwork_retrain_interval 1
+  neuralnetwork_weight_prune_factor 0");
+
+  # the same text with another message-id, so that the model keeps its size
+  my $learn_copy = sub {
+    my ($class, $file, $n, $args) = @_;
+    open(my $in, '<', $file) or die "$file: $!";
+    my $text = do { local $/; <$in> };
+    close $in;
+    $text =~ s/^Message-Id:.*$/Message-Id: <copy$n\@example.com>/mi or die "no Message-Id";
+    my $copy = "$userstate/NN/copy$n";
+    open(my $out, '>', $copy) or die "$copy: $!";
+    print $out $text;
+    close $out or die "$copy: $!";
+    salearnrun("-L $args --$class $copy", undef);
+  };
+  my $max = sub {
+    my $dbh = DBI->connect("dbi:SQLite:$userstate/NN/neural.db", "", "", { RaiseError => 1 });
+    return join(' ', $dbh->selectrow_array(
+      "SELECT MAX(spam_count), MAX(ham_count) FROM neural_vocabulary"));
+  };
+
+  salearnrun("-L --spam data/spam/001", undef);
+  salearnrun("-L --ham  data/nice/001", undef);
+  $learn_copy->('spam', 'data/spam/001', $_, '') for 1..2;
+  is($max->(), '1 1', 'SQLite backend: a one-sided buffer is not counted yet');
+  $learn_copy->('ham', 'data/nice/001', 3, "--cf='neuralnetwork_min_spam_count 100'");
+  is($max->(), '1 1', 'SQLite backend: nor is one below the minimum counts');
+  $learn_copy->('ham', 'data/nice/001', 4, '');
+  is($max->(), '3 3', 'SQLite backend: the buffer is counted once');
 }
 
 # Verify NeuralNetwork training/classification works fully independent of
