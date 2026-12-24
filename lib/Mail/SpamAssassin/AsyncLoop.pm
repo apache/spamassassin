@@ -528,6 +528,7 @@ sub complete_lookups {
   my $alldone = 0;
   my $anydone = 0;
   my $allexpired = 1;
+  my $no_socket;
   my %typecount;
 
   my $pending = $self->{pending_lookups};
@@ -572,8 +573,14 @@ sub complete_lookups {
     if (%$pending) {  # any outstanding requests still?
       $self->{last_poll_responses_time} = $now;
       my ($nfound, $ncb) = $self->{main}->{resolver}->poll_responses($timeout);
-      dbg("async: select found %d responses ready (t.o.=%.1f), did %d callbacks",
-          $nfound, $timeout, $ncb);
+      if (defined $nfound) {
+        dbg("async: select found %d responses ready (t.o.=%.1f), did %d callbacks",
+            $nfound, $timeout, $ncb);
+      } else {
+        # the socket was closed after a send error, no response can arrive
+        dbg("async: no DNS socket, not waiting for responses");
+        $no_socket = 1;
+      }
     }
     $now = time;  # capture new timestamp, after possible sleep in 'select'
 
@@ -609,7 +616,7 @@ sub complete_lookups {
         my $dt = $t_init - ($t_init - $ent->{timeout_min}) * $r2;
         # adjust to timer resolution, only deals with 1s and fine resolution
         $dt = 1 + int $dt  if $timer_resolution == 1 && $dt > int $dt;
-        $allexpired = 0  if $now <= $ent->{start_time} + $dt;
+        $allexpired = 0  if $now <= $ent->{start_time} + $dt && !$no_socket;
       }
     }
 
