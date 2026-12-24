@@ -97,6 +97,10 @@ sub new {
   $self->register_eval_rule("check_neuralnetwork_ham", $Mail::SpamAssassin::Conf::TYPE_BODY_EVALS);
   $self->register_eval_rule("check_neuralnetwork", $Mail::SpamAssassin::Conf::TYPE_BODY_EVALS);
 
+  # learn after Bayes, which first makes every plugin forget a message that
+  # it has learned as the opposite class
+  $self->register_method_priority("learn_message", 1);
+
   return $self;
 }
 
@@ -690,8 +694,10 @@ sub _learn_message {
   my $msgid = $msg->get_msgid();
   $msgid //= $msg->generate_msgid();
 
-  # do not relearn messages
-  if($self->_is_msgid_in_neural_seen($msgid)) {
+  # do not relearn messages, unless they were learned as the opposite class
+  my $seen = $self->_is_msgid_in_neural_seen($msgid);
+  if ($seen && (!defined $isspam || $seen eq ($isspam ? 'S' : 'H')
+      || $self->{main}->{learn_no_relearn})) {
     dbg("Message $msgid found in neural_seen, skipping");
     return;
   }
@@ -700,6 +706,10 @@ sub _learn_message {
   my $pms = ($last_pms && defined $last_pms->{main}) ? $last_pms : Mail::SpamAssassin::PerMsgStatus->new($self->{main}, $params->{msg});
   if (!defined $pms->{relays_internal} && !defined $pms->{relays_external}) {
     $pms->extract_message_metadata();
+  }
+  if ($seen) {
+    dbg("Message $msgid was learned as the opposite class, forgetting first");
+    return unless $self->forget_message({ msg => $msg });
   }
   my $nn_data_dir = $self->{main}->{conf}->{neuralnetwork_data_dir};
   unless (defined $nn_data_dir) {
@@ -935,11 +945,18 @@ sub forget_message {
       return;
     }
 
+    # the tokens of HTML and other parts need the handlers, as in learning
+    my $pms = Mail::SpamAssassin::PerMsgStatus->new($self->{main}, $msg);
+    $msg->apply_handlers($pms);
+    $pms->finish();
+
     # Decrement vocabulary counts for tokens in this message
     my $tokens_ref = $self->_extract_features_from_message(undef, $conf, $msg);
 
     my $deleted_count = 0;
-    if (ref $tokens_ref eq 'ARRAY' && @$tokens_ref) {
+    # the vocabulary counts do not have the tokens of a buffered message yet
+    my $buffered = $self->_delete_from_training_buffer($flag, $tokens_ref);
+    if (!$buffered && ref $tokens_ref eq 'ARRAY' && @$tokens_ref) {
         my %token_total;
         foreach my $t (@$tokens_ref) {
           $token_total{$t}++;
@@ -1019,8 +1036,8 @@ sub forget_message {
       delete $self->{_file_vocab_cache_time}{$lc_user};
     }
 
-    # Vocabulary terms were removed, retrain so the model stays consistent
-    if ($deleted_count > 0) {
+    # Training data was removed, retrain so the model stays consistent
+    if ($deleted_count > 0 || $buffered) {
       my $nn_data_dir  = Mail::SpamAssassin::Util::untaint_file_path($conf->{neuralnetwork_data_dir});
       my $dataset_path = $self->_model_path($nn_data_dir);
       if (-d $nn_data_dir && -f $dataset_path) {
@@ -2178,6 +2195,48 @@ sub _flush_training_buffer {
     my $slots = $tbuf->{$class} || [];
     $self->_merge_slots_to_vocabulary($slots, $class) if @$slots;
   }
+}
+
+# Deletes the slot of a message from the SQL training buffer. A slot has no
+# message-id, so it is found by its tokens. The tokens of URIs are not compared,
+# since forget_message does not have them. Returns true if a slot was deleted.
+sub _delete_from_training_buffer {
+  my ($self, $flag, $tokens_ref) = @_;
+  return 0 unless $self->{dbh} && ref($tokens_ref) eq 'ARRAY' && @$tokens_ref;
+
+  my @where = (lc($self->{main}->{username}), $flag eq 'S' ? 'spam' : 'ham');
+  my %counts;
+  for my $token (@$tokens_ref) {
+    my $t = $token;
+    utf8::encode($t) if utf8::is_utf8($t);  # SQLite returns bytes
+    $counts{$t}++ if $t !~ /^[UD]\*/;
+  }
+  my $deleted = 0;
+  eval {
+    my %slots;
+    my $sth = $self->{dbh}->prepare(
+      "SELECT slot, token, count FROM neural_training_buffer WHERE username=? AND class=?"
+    );
+    $sth->execute(@where);
+    while (my ($slot, $token, $count) = $sth->fetchrow_array()) {
+      next if $token =~ /^[UD]\*/;
+      utf8::encode($token) if utf8::is_utf8($token);
+      $slots{$slot}{same}++ if $count == ($counts{$token} || 0);
+      $slots{$slot}{all}++;
+    }
+    for my $slot (sort { $b <=> $a } keys %slots) {
+      my $same = $slots{$slot}{same} || 0;
+      next unless $same == $slots{$slot}{all} && $same == keys %counts;
+      $self->{dbh}->do(
+        "DELETE FROM neural_training_buffer WHERE username=? AND class=? AND slot=?",
+        undef, @where, $slot
+      );
+      $deleted = 1;
+      last;
+    }
+    1;
+  } or dbg("Failed to delete from the training buffer: " . ($@ || 'unknown'));
+  return $deleted;
 }
 
 # Returns true if the SQL training buffer has enough staged tokens to warrant

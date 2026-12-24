@@ -12,7 +12,7 @@ use constant HAS_SQLITE => eval { require DBD::SQLite; 1 };
 use constant HAS_AI_FANN => eval { require AI::FANN; 1 };
 
 plan skip_all => 'AI::FANN not installed' unless HAS_AI_FANN;
-plan tests => 29;
+plan tests => 30;
 
 sub nn_reinit {
   my $extra = shift || '';
@@ -131,7 +131,7 @@ SKIP: {
 # SQLite backend regression
 
 SKIP: {
-  skip 'DBD::SQLite not installed', 2 unless HAS_SQLITE;
+  skip 'DBD::SQLite not installed', 3 unless HAS_SQLITE;
 
   nn_reinit("neuralnetwork_dsn dbi:SQLite:$userstate/NN/neural.db");
 
@@ -153,6 +153,12 @@ SKIP: {
     sarun("-L -t < $f", sub { $correct_ham++ if join('', <IN>) =~ /-1\.0 NN_HAM/ });
   }
   is($correct_ham, 2, 'SQLite backend: all ham classified correctly');
+
+  # a correction replaces the first learn
+  salearnrun("--ham  data/spam/002", undef);
+  my $slots = DBI->connect("dbi:SQLite:$userstate/NN/neural.db")->selectcol_arrayref(
+    "SELECT COUNT(DISTINCT slot) FROM neural_training_buffer GROUP BY class ORDER BY class");
+  is("@$slots", '3 1', 'SQLite backend: a correction moves the message to ham');
 }
 
 # Verify NeuralNetwork training/classification works fully independent of
