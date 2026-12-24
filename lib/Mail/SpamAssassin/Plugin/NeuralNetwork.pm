@@ -1665,6 +1665,8 @@ sub _check_neuralnetwork {
   if(exists $pms->{neuralnetwork_prediction}) {
     return;
   }
+  # run once per message, whatever the outcome
+  $pms->{neuralnetwork_prediction} = undef;
 
   $self->_init_sql_connection($conf) if defined $conf->{neuralnetwork_dsn};
   my $min_text_len = $conf->{neuralnetwork_min_text_len};
@@ -1680,6 +1682,10 @@ sub _check_neuralnetwork {
   my $tokens_ref = $self->_extract_features_from_message($pms, $conf, $msg);
 
   my $nn_data_dir = $self->{main}->{conf}->{neuralnetwork_data_dir};
+  unless (defined $nn_data_dir) {
+    info("neuralnetwork_data_dir not set, skipping prediction");
+    return;
+  }
   $nn_data_dir = Mail::SpamAssassin::Util::untaint_file_path($nn_data_dir);
   if (not -d $nn_data_dir) {
     $pms->{neuralnetwork_prediction} = undef;
