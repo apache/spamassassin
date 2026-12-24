@@ -322,7 +322,7 @@ sub new {
         }
       }
 
-      if ($current eq $self->{line_ending}) {  # a regular end of a header section
+      if ($current =~ /^\015?\012\z/) {  # a regular end of a header section
 	if ($eof) {
 	  $self->{'missing_head_body_separator'} = 1;
 	} else {
