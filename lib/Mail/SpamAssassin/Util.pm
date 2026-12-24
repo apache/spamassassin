@@ -2810,6 +2810,8 @@ sub _parse_header_addresses {
       #  $user =~ s/\s+//gs;
       #  $address = "$user\@$host";
       #}
+      # Remove quotes that the localpart does not need
+      $address =~ s/^"([\w!#\$%&'*+\/=?^`{|}~-]++(?:\.[\w!#\$%&'*+\/=?^`{|}~-]++)*+)"\@/$1\@/;
       # Strip sometimes seen quotes
       #$address =~ s/^'(.*?)'$/$1/;
       $address =~ s/^(([^\@]*)\@([^\@]*)).*/$1/;
