@@ -295,6 +295,8 @@ sub add_score {
   my $delta = $entry->{msgcount} - ($entry->{stored_msgcount} || 0);
   $entry->{stored_msgcount} = $entry->{msgcount};
   $entry->{totscore} += $score;
+  # without a row, all of the entry is new, also what check_address moved to it
+  my ($newcount, $newscore) = $entry->{exists_p} ? (1, $score) : ($delta, $entry->{totscore});
   my $signedby = $entry->{signedby};
   
   return $entry  unless $email ne '' && (defined $ip || defined $signedby);
@@ -311,7 +313,7 @@ sub add_score {
       @signedby = !defined $signedby ? () : split(' ', lc $signedby);
       @signedby = ( '' )  if !@signedby;
     }
-    my @args = ($self->{_username}, $email, $ip, 1, $score);
+    my @args = ($self->{_username}, $email, $ip, $newcount, $newscore);
     my $sql = sprintf("INSERT INTO %s (%s) VALUES (%s)", $self->{tablename},
                       join(',', @fields),  join(',', ('?') x @fields));
     if ($self->{dsn} =~ /^DBI:(?:pg|SQLite)/i) {
@@ -331,7 +333,7 @@ sub add_score {
     if (!$self->{_with_awl_signer} && !(defined $signedby and $signedby =~ /^spf\-/)) {
       my $rc;
       if ($self->{dsn} =~ /^DBI:(?:pg|SQLite|mysql|MariaDB)/i) {
-          $rc = $sth->execute(@args, $delta, $score);
+          $rc = $sth->execute(@args, $delta, $newscore);
       } else {
           $rc = $sth->execute(@args);
       }
@@ -347,7 +349,7 @@ sub add_score {
       for my $s (@signedby) {
         my $rc;
 	if ($self->{dsn} =~ /^DBI:(?:pg|SQLite|mysql|MariaDB)/i) {
-          $rc = $sth->execute(@args, $s, $delta, $score);
+          $rc = $sth->execute(@args, $s, $delta, $newscore);
 	} else {
 	  $rc = $sth->execute(@args, $s);
 	}
@@ -369,7 +371,7 @@ sub add_score {
     my $sql = "UPDATE $self->{tablename} ".
               "SET msgcount = msgcount + ?, totscore = totscore + ? ".
               "WHERE username = ? AND email = ?";
-    my(@args) = ($delta, $score, $self->{_username}, $email);
+    my(@args) = ($delta, $newscore, $self->{_username}, $email);
     if ($self->{_with_awl_signer}) {
       my @signedby = !defined $signedby ? () : split(' ', lc $signedby);
       if (!@signedby) {
