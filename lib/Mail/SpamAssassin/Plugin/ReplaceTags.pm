@@ -134,9 +134,9 @@ sub replace_regexp {
       if ($re[$i] =~ m|$start(.+?)$end|g) {
         my $tag_name = $1;
         # if the tag exists, replace it with the corresponding phrase
-        if ($tag_name) {
+        if (length $tag_name) {
           my $replacement = $conf->{replace_tag}->{$tag_name};
-          if ($replacement) {
+          if (defined $replacement) {
             $re[$i] =~ s|$start$tag_name$end|$replacement|g;
             $doagain = 1 if !$doagain && $replacement =~ /<[^>]+>/;
           }
@@ -184,7 +184,7 @@ sub replace_result {
     if ($re[$i] =~ m|$start(.+?)$end|g) {
       my $tag_name = $1;
       # if the tag exists, replace it with the corresponding phrase
-      if ($tag_name) {
+      if (length $tag_name) {
         my $replacement = $conf->{replace_tag}->{$tag_name};
         if (defined $replacement) {
           if($replacement =~ /^\(\?\:(.{1,2})/) {
