@@ -245,7 +245,8 @@ describe DOS_FORGED_RCVD_QUADS  Probable forged received header
 header DOS_RCVD_IP_TWICE_A	X-Spam-Relays-External =~ /\[ ip=(?!127)([\d.]+) [^\[]*\bhelo=\S+ [^\[]*\[ ip=\1 /
 describe DOS_RCVD_IP_TWICE_A	Received from the same IP twice in a row
 
-header DOS_RCVD_IP_TWICE_B	X-Spam-Relays-External =~ /^\s*\[ ip=(?!127)([\d.]+) [^\[]*\[ ip=\1 [^\]]*\]\s*$/
+# A header like X-Originating-Ip gives a relay with an empty by=, bug 7971
+header DOS_RCVD_IP_TWICE_B	X-Spam-Relays-External =~ /^\s*\[ ip=(?!127)([\d.]+) [^\[]*\[ ip=\1 (?![^\]]* by= )[^\]]*\]\s*$/
 describe DOS_RCVD_IP_TWICE_B	Received from the same IP twice in a row (only one external relay)
 score DOS_RCVD_IP_TWICE_B	2.0 #limit see bz#7971
 
