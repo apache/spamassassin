@@ -1427,14 +1427,16 @@ score       HTML_FONT_TINY_NORDNS    2.000	# limit
 
 body        __BODY_TEXT_LINE     /^\s*\S/
 tflags      __BODY_TEXT_LINE     multiple maxhits=3
-meta        __EMPTY_BODY         __BODY_TEXT_LINE < 2 && !__SMIME_MESSAGE
+# __BODY_TEXT_LINE counts a non-blank Subject as a line
+header      __NONEMPTY_SUBJ      Subject =~ /\S/
+meta        __EMPTY_BODY         (__BODY_TEXT_LINE - __NONEMPTY_SUBJ) < 1 && !__SMIME_MESSAGE
 # this hits 13% of masscheck corpus spam, 50% of that only scores 2 points
 meta        BODY_EMPTY           __EMPTY_BODY && !ALL_TRUSTED && !__MIME_ATTACHMENT && !__HAS_THREAD_INDEX && !__TO_EQ_FROM_DOM && !NO_RELAYS && !__PDF_ATTACH && !__HDR_RCVD_GOOGLE && !__MSGID_APPLEMAIL && !__XM_IPHONEMAIL 
 describe    BODY_EMPTY           No body text in message
 score       BODY_EMPTY           2.00	# limit
 
 
-meta        __BODY_URI_ONLY      __BODY_TEXT_LINE < 3 && __HAS_ANY_URI && !__SMIME_MESSAGE
+meta        __BODY_URI_ONLY      (__BODY_TEXT_LINE - __NONEMPTY_SUBJ) < 2 && __HAS_ANY_URI && !__SMIME_MESSAGE
 meta        BODY_URI_ONLY        __BODY_URI_ONLY && !__NOT_SPOOFED && !__TO_EQ_FROM_DOM && !__X_CRON_ENV && !__DKIM_EXISTS && !__VIA_ML && !__HAS_X_REF && !__RCD_RDNS_MX_MESSY && !__RCD_RDNS_MAIL_MESSY && !__RCD_RDNS_SMTP_MESSY && !__MSGID_JAVAMAIL && !__RP_MATCHES_RCVD && !__URI_GOOGLE_DRV 
 describe    BODY_URI_ONLY        Message body is only a URI in one line of text or for an image
 score       BODY_URI_ONLY        3.000   # limit
@@ -1444,7 +1446,7 @@ tflags      BODY_URI_ONLY        publish
 body        __SINGLE_WORD_LINE  /^\s?\S{1,60}\s?$/
 tflags      __SINGLE_WORD_LINE  multiple maxhits=2
 header      __SINGLE_WORD_SUBJ  Subject =~ /^\s*\S{1,60}\s*$/
-meta        __BODY_SINGLE_WORD    __BODY_TEXT_LINE < 3 && !__EMPTY_BODY && !__SMIME_MESSAGE && ((__SINGLE_WORD_LINE && !__SINGLE_WORD_SUBJ) || __SINGLE_WORD_LINE > 1)
+meta        __BODY_SINGLE_WORD    (__BODY_TEXT_LINE - __NONEMPTY_SUBJ) < 2 && !__EMPTY_BODY && !__SMIME_MESSAGE && ((__SINGLE_WORD_LINE && !__SINGLE_WORD_SUBJ) || __SINGLE_WORD_LINE > 1)
 meta        BODY_SINGLE_WORD    __BODY_SINGLE_WORD && !ALL_TRUSTED && !__HDRS_LCASE_KNOWN && !__FROM_ALL_NUMS && !__RCD_RDNS_SMTP
 describe    BODY_SINGLE_WORD    Message body is only one word (no spaces)
 score       BODY_SINGLE_WORD    2.500	# limit
