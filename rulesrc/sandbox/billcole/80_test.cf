@@ -237,4 +237,18 @@ score		SCC_CHROMEX	2
 
 describe	SCC_CLANK	Open Admission of Robotry
 body		SCC_CLANK	/I am an autonomous agent/
-score		SCC_CLANK	2
+score		SCC_CLANK	4
+
+describe	SCC_CLANK_1	Open Admission of Robotry
+body		SCC_CLANK_1	/Sent by an AI agent on iLands/
+score		SCC_CLANK_1	4
+
+describe	SCC_CLANK_2	Open Admission of Robotry
+header		SCC_CLANK_2	ALL =~ /\bilands.(app|ai)/
+score		SCC_CLANK_2	4
+
+
+describe	SCC_CLANK_3	Open Admission of Robotry
+body		SCC_CLANK_3	/Sent by an AI agent on iLands./
+score		SCC_CLANK_3	4
+
