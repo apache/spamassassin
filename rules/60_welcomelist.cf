@@ -34,7 +34,7 @@ ifplugin Mail::SpamAssassin::Plugin::WLBLEval
 # 4.0 / Bug 7826 renames whitelist to welcomelist and blacklist to blocklist
 if can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
   header USER_IN_BLOCKLIST		eval:check_from_in_blocklist()
-  describe USER_IN_BLOCKLIST		From: user is listed in the block-list
+  describe USER_IN_BLOCKLIST		Sender address is in the block-list
   tflags USER_IN_BLOCKLIST		userconf noautolearn
   score USER_IN_BLOCKLIST		100
 
@@ -50,7 +50,7 @@ if can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
 endif
 if !can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
   header USER_IN_BLOCKLIST	 	eval:check_from_in_blacklist()
-  describe USER_IN_BLOCKLIST	 	From: user is listed in the block-list
+  describe USER_IN_BLOCKLIST	 	Sender address is in the block-list
   tflags USER_IN_BLOCKLIST	 	userconf noautolearn
   score USER_IN_BLOCKLIST	 	0.01
 
@@ -62,7 +62,7 @@ endif
 
 if can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
   header USER_IN_WELCOMELIST		eval:check_from_in_welcomelist()
-  describe USER_IN_WELCOMELIST		User is listed in 'welcomelist_from'
+  describe USER_IN_WELCOMELIST		Sender address is in 'welcomelist_from'
   tflags USER_IN_WELCOMELIST		userconf nice noautolearn
   score USER_IN_WELCOMELIST		-100
     
@@ -76,7 +76,7 @@ if can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
 endif
 if !can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
   header USER_IN_WELCOMELIST	 	eval:check_from_in_whitelist()
-  describe USER_IN_WELCOMELIST		User is listed in 'welcomelist_from'
+  describe USER_IN_WELCOMELIST		Sender address is in 'welcomelist_from'
   tflags USER_IN_WELCOMELIST	 	userconf nice noautolearn
   score USER_IN_WELCOMELIST	 	-0.01
   
@@ -88,13 +88,13 @@ endif
 
 if can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
   header USER_IN_DEF_WELCOMELIST	eval:check_from_in_default_welcomelist()
-  describe USER_IN_DEF_WELCOMELIST	From: user is listed in the default welcome-list
+  describe USER_IN_DEF_WELCOMELIST	Sender address is in the default welcome-list
   tflags USER_IN_DEF_WELCOMELIST	userconf nice noautolearn
   score USER_IN_DEF_WELCOMELIST		-15
   
   if !can(Mail::SpamAssassin::Conf::compat_welcomelist_blocklist)
     meta USER_IN_DEF_WHITELIST		(USER_IN_DEF_WELCOMELIST)
-    describe USER_IN_DEF_WHITELIST	DEPRECATED: See USER_IN_WELCOMELIST 
+    describe USER_IN_DEF_WHITELIST	DEPRECATED: See USER_IN_DEF_WELCOMELIST 
     tflags USER_IN_DEF_WHITELIST	userconf nice noautolearn
     score USER_IN_DEF_WHITELIST		-15
     score USER_IN_DEF_WELCOMELIST	-0.01
@@ -102,7 +102,7 @@ if can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
 endif
 if !can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
   header USER_IN_DEF_WELCOMELIST	eval:check_from_in_default_whitelist()
-  describe USER_IN_DEF_WELCOMELIST	From: user is listed in the default welcome-list
+  describe USER_IN_DEF_WELCOMELIST	Sender address is in the default welcome-list
   tflags USER_IN_DEF_WELCOMELIST	userconf nice noautolearn
   score USER_IN_DEF_WELCOMELIST		-0.01
   
@@ -114,7 +114,7 @@ endif
   
 if can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
   header USER_IN_BLOCKLIST_TO		eval:check_to_in_blocklist()
-  describe USER_IN_BLOCKLIST_TO       	User is listed in 'blocklist_to'
+  describe USER_IN_BLOCKLIST_TO       	Recipient address is in 'blocklist_to'
   tflags USER_IN_BLOCKLIST_TO		userconf noautolearn
   score USER_IN_BLOCKLIST_TO	     	10
 
@@ -128,7 +128,7 @@ if can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
 endif
 if !can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
   header USER_IN_BLOCKLIST_TO	 	eval:check_to_in_blacklist()
-  describe USER_IN_BLOCKLIST_TO		User is listed in 'blocklist_to'
+  describe USER_IN_BLOCKLIST_TO		Recipient address is in 'blocklist_to'
   tflags USER_IN_BLOCKLIST_TO	 	userconf noautolearn
   score USER_IN_BLOCKLIST_TO	 	0.01
 
@@ -140,7 +140,7 @@ endif
 
 if can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
   header USER_IN_WELCOMELIST_TO		eval:check_to_in_welcomelist()
-  describe USER_IN_WELCOMELIST_TO	User is listed in 'welcomelist_to'
+  describe USER_IN_WELCOMELIST_TO	Recipient address is in 'welcomelist_to'
   tflags USER_IN_WELCOMELIST_TO		userconf nice noautolearn
   score USER_IN_WELCOMELIST_TO		-6
 
@@ -154,7 +154,7 @@ if can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
 endif
 if !can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
   header USER_IN_WELCOMELIST_TO		eval:check_to_in_whitelist()
-  describe USER_IN_WELCOMELIST_TO	User is listed in 'welcomelist_to'
+  describe USER_IN_WELCOMELIST_TO	Recipient address is in 'welcomelist_to'
   tflags USER_IN_WELCOMELIST_TO		userconf nice noautolearn
   score USER_IN_WELCOMELIST_TO		-0.01
 
@@ -165,11 +165,11 @@ if !can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
 endif
 
 header USER_IN_MORE_SPAM_TO     eval:check_to_in_more_spam()
-describe USER_IN_MORE_SPAM_TO   User is listed in 'more_spam_to'
+describe USER_IN_MORE_SPAM_TO   Recipient address is in 'more_spam_to'
 tflags USER_IN_MORE_SPAM_TO     userconf noautolearn
 
 header USER_IN_ALL_SPAM_TO      eval:check_to_in_all_spam()
-describe USER_IN_ALL_SPAM_TO    User is listed in 'all_spam_to'
+describe USER_IN_ALL_SPAM_TO    Recipient address is in 'all_spam_to'
 tflags USER_IN_ALL_SPAM_TO      userconf noautolearn
 
 if can(Mail::SpamAssassin::Conf::feature_welcomelist_blocklist)
