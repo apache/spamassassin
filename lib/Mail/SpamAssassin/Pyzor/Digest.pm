@@ -74,6 +74,8 @@ sub _get_predigest {    ## no critic qw(RequireArgUnpacking)
     my ($pms) = @_;
 
     my $parsed = $pms->get_message();
+    # renders the HTML parts of a message that was not scanned
+    $parsed->apply_handlers($pms);
 
     my @lines;
 

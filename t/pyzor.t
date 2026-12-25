@@ -9,13 +9,24 @@ use constant HAS_PYZOR =>  Mail::SpamAssassin::Util::find_executable_in_env_path
 use Test::More;
 plan skip_all => "Net tests disabled" unless conf_bool('run_net_tests');
 
-my $tests = 6;
+my $tests = 7;
 $tests += 14 if (HAS_PYZOR);
 plan tests => $tests;
 
 diag('Note: Failures may not be an SpamAssassin bug, as Pyzor tests can fail due to problems with the Pyzor servers.');
 
 # ---------------------------------------------------------------------------
+
+# The Perl code gives the digest of "pyzor digest", also for parts that are not text
+# and for a message that was not scanned (with the shipped rules and .pre files)
+use Mail::SpamAssassin::Pyzor::Digest;
+my $sa = create_saobj({ rules_filename => "../rules", site_rules_filename => "../rules" });
+$sa->init(1);
+open(my $fh, '<', 'data/nice/mime8') or die "cannot open data/nice/mime8: $!";
+my $pms = Mail::SpamAssassin::PerMsgStatus->new($sa, $sa->parse($fh));
+is (Mail::SpamAssassin::Pyzor::Digest::get($pms), 'e0bdd58e2025107fccaba876c0cb2546ab4352e2');
+$pms->finish;
+$sa->finish;
 
 tstprefs ("
   full PYZOR_CHECK	eval:check_pyzor()

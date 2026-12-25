@@ -93,8 +93,8 @@ sub digest_payloads {
 
         if ( $main_type eq 'text' ) {
 
-            if ( $subtype eq 'plain' ) {
-              $payload = $p->{'decoded'};
+            if ( $subtype ne 'html' ) {
+              $payload = $p->decode();
 	      $payload =~ s/\\'/\'/gx;
             } else {
               # rendered() rather than a raw {rendered} read: for a text/html
@@ -110,9 +110,10 @@ sub digest_payloads {
                 $payload = Mail::SpamAssassin::Pyzor::Digest::StripHtml::strip($payload);
             }
         }
-        else {
+        elsif ( $main_type ne 'message' ) {
             # This does no decoding, even of, e.g., quoted-printable or base64.
-            $payload = $p->{'pristine_body'};
+            # Pyzor reads the text of a message/* part as header fields.
+            $payload = join('', @{ $p->raw() || [] });
         }
         next if not defined $payload;
         push @payloads, $payload;
