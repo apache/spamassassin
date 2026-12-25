@@ -548,16 +548,24 @@ foreach my $channel (@channels) {
     # Setup the channel version DNS query
     my $DNSQ = "$RevSAVersion.$channel";
 
-    my $dnsV = join(' ', do_dns_query($DNSQ));
+    my @dnsV = do_dns_query($DNSQ);
+    # a slow lookup can end in SERVFAIL and succeed the second time
+    @dnsV = do_dns_query($DNSQ)  if !@dnsV && $res->errorstring eq 'SERVFAIL';
+    my $dns_err = @dnsV ? '' : $res->errorstring;
+    my $dnsV = join(' ', @dnsV);
     local($1);
     if (defined $dnsV && $dnsV =~ /^(\d+)/) {
       $newV = untaint_var($1) if (!defined $newV || $1 > $newV);
       dbg("dns: $DNSQ => $dnsV, parsed as $1");
     }
 
-    # Not getting a response isn't a failure, there may just not be any updates
+    # A missing record isn't a failure, there may just not be any updates
     # for this SA version yet.
     if (!defined $newV) {
+      if ($dns_err !~ /^(?:|NXDOMAIN|NOERROR)\z/) {
+        channel_failed("channel '$channel': DNS query for '$DNSQ' failed: $dns_err");
+        next;
+      }
       my @mirs = do_dns_query("mirrors.$channel");
       if (defined shift @mirs) {
         dbg("channel: no updates available, skipping channel");
