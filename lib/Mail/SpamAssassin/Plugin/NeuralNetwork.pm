@@ -1260,11 +1260,12 @@ sub _rank_terms {
     $_ => _chi2_score($terms->{$_}{spam} || 0, $terms->{$_}{ham} || 0,
                       $spam_docs || 1, $ham_docs || 1)
   } keys %$terms;
-  return sort {
+  my @ranked = sort {
     $scores{$b} <=> $scores{$a}
       || ($terms->{$b}{total} || 0) <=> ($terms->{$a}{total} || 0)
       || $a cmp $b
   } keys %$terms;
+  return @ranked;
 }
 
 # Prune vocabulary to keep only the top $vocab_cap terms ranked by chi-squared
