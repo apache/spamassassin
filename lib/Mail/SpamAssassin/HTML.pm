@@ -763,8 +763,9 @@ sub text_style {
             my $value = lc($2);
 
             if ($value eq 'currentcolor') {
-              # inherit color from parent foreground
-              $new{$whcolor} = $self->{text_style}[-1]->{fgcolor};
+              # inherit color from parent foreground (a background is set after the loop)
+              $new{$whcolor} = $whcolor eq 'bgcolor' ? undef
+                : $self->{text_style}[-1]->{fgcolor};
             } elsif ($value ne 'inherit') {
               eval {
                 $new{$whcolor} = Mail::SpamAssassin::HTML::Color->new($value);
@@ -783,8 +784,7 @@ sub text_style {
             # loop through values in the bottom layer and look for valid colors
             for my $value (@{$layers->[-1]}) {
               if (lc($value) eq 'currentcolor') {
-                # inherit color from parent foreground
-                $new{bgcolor} = $self->{text_style}[-1]->{fgcolor};
+                $new{bgcolor} = undef;  # set after the loop
                 last;
               }
               my $color = eval { Mail::SpamAssassin::HTML::Color->new($value) };
@@ -810,6 +810,8 @@ sub text_style {
 	      if lc($1) eq 'transform';
 	  }
 	}
+	# for a currentColor background, copy the new text color: blend() changes the object
+	$new{bgcolor} //= bless [ @{$new{fgcolor}} ], ref $new{fgcolor};
       }
       else {
         # attribute is probably okay

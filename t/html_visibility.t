@@ -221,6 +221,21 @@ my @tests = (
         font_invalid_color => 0,
     },
     {
+        html               => '<span style="background-color: currentColor; color: red">X</span>',
+        visibility         => 'invisible',
+        font_invalid_color => 0,
+    },
+    {
+        html               => '<span style="color: red; background: currentColor">X</span>',
+        visibility         => 'invisible',
+        font_invalid_color => 0,
+    },
+    {
+        html               => '<div style="color: white; background-color: currentColor"><span style="color: black">X</span></div>',
+        visibility         => 'visible',
+        font_invalid_color => 0,
+    },
+    {
         html               => '<div style="transform: scale(0)">X</div>',
         visibility         => 'invisible',
         font_invalid_color => 0,
