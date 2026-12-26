@@ -78,24 +78,29 @@ ifplugin Mail::SpamAssassin::Plugin::MIMEHeader
   describe     OBFU_HTML_ATTACH    HTML attachment with non-text MIME type
   tflags       OBFU_HTML_ATTACH    publish
 
-  mimeheader   OBFU_TEXT_ATTACH    Content-Type =~ m,\bapplication/octet-stream\b.+\.txt\b,i
+  mimeheader   __OBFU_TEXT_ATTACH  Content-Type =~ m,\bapplication/octet-stream\b.+\.txt\b,i
+  meta         OBFU_TEXT_ATTACH    __OBFU_TEXT_ATTACH
   describe     OBFU_TEXT_ATTACH    Text attachment with non-text MIME type
   #score        OBFU_TEXT_ATTACH    2.5
   tflags       OBFU_TEXT_ATTACH    publish
 
-  mimeheader   OBFU_DOC_ATTACH     Content-Type =~ m,\bapplication/octet-stream\b.+\.(?:doc|rtf)\b,i
+  mimeheader   __OBFU_DOC_ATTACH   Content-Type =~ m,\bapplication/octet-stream\b.+\.(?:doc|rtf)\b,i
+  meta         OBFU_DOC_ATTACH     __OBFU_DOC_ATTACH
   describe     OBFU_DOC_ATTACH     MS Document attachment with generic MIME type
   #score        OBFU_DOC_ATTACH     0.25
 
-  mimeheader   OBFU_PDF_ATTACH     Content-Type =~ m,\bapplication/octet-stream\b.+\.pdf\b,i
+  mimeheader   __OBFU_PDF_ATTACH   Content-Type =~ m,\bapplication/octet-stream\b.+\.pdf\b,i
+  meta         OBFU_PDF_ATTACH     __OBFU_PDF_ATTACH
   describe     OBFU_PDF_ATTACH     PDF attachment with generic MIME type
   #score        OBFU_PDF_ATTACH     0.25
 
-  mimeheader   OBFU_JPG_ATTACH     Content-Type =~ m,\bapplication/octet-stream\b.+\.jpe?g\b,i
+  mimeheader   __OBFU_JPG_ATTACH   Content-Type =~ m,\bapplication/octet-stream\b.+\.jpe?g\b,i
+  meta         OBFU_JPG_ATTACH     __OBFU_JPG_ATTACH
   describe     OBFU_JPG_ATTACH     JPG attachment with generic MIME type
   #score        OBFU_JPG_ATTACH     1.50
 
-  mimeheader   OBFU_GIF_ATTACH     Content-Type =~ m,\bapplication/octet-stream\b.+\.gif\b,i
+  mimeheader   __OBFU_GIF_ATTACH   Content-Type =~ m,\bapplication/octet-stream\b.+\.gif\b,i
+  meta         OBFU_GIF_ATTACH     __OBFU_GIF_ATTACH
   describe     OBFU_GIF_ATTACH     GIF attachment with generic MIME type
   #score        OBFU_GIF_ATTACH     1.50
 
