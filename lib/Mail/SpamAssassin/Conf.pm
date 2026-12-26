@@ -310,11 +310,10 @@ Matching is case-insensitive.
 Multiple addresses per line, separated by spaces, is OK.  Multiple
 C<welcomelist_from> lines are also OK.
 
-The headers checked for welcomelist addresses are as follows: if C<Resent-From>
-is set, use that; otherwise check all addresses taken from the following
-set of headers:
+The addresses checked are all those in the following headers:
 
 	Envelope-Sender
+	Resent-From (the most recent one)
 	Resent-Sender
 	X-Envelope-From
 	From
@@ -580,10 +579,12 @@ as C<welcomelist_from>.
 There are three levels of To-welcomelisting, C<welcomelist_to>, C<more_spam_to>
 and C<all_spam_to>.  Users in the first level may still get some spammish
 mails blocked, but users in C<all_spam_to> should never get mail blocked.
+The levels are the rules USER_IN_WELCOMELIST_TO, USER_IN_MORE_SPAM_TO and
+USER_IN_ALL_SPAM_TO.  Their scores can be changed like those of any other
+rule.
 
-The headers checked for welcomelist addresses are as follows: if C<Resent-To> or
-C<Resent-Cc> are set, use those; otherwise check all addresses taken from the
-following set of headers:
+The addresses checked are those in the C<for> clause of the three most
+recent Received headers, and all those in the following headers:
 
         To
         Cc
@@ -591,6 +592,8 @@ following set of headers:
         Delivered-To
         Envelope-Recipients
         Apparently-Resent-To
+        Resent-To (the most recent one)
+        Resent-Cc (the most recent one)
         X-Envelope-To
         Envelope-To
         X-Delivered-To
@@ -1557,8 +1560,8 @@ in X-Originating-IP.
 These IP addresses are virtually appended into the Received: chain, so they
 are used in RBL checks where appropriate.
 
-Currently the IP addresses are not added into X-Spam-Relays-* header fields,
-but they may be in the future.
+They are also added to the X-Spam-Relays-* header fields, after the relays
+from the Received header fields.
 
 A default list may be supplied via sa-update, use
 C<clear_originating_ip_headers> to clear and override the settings if
@@ -2937,11 +2940,16 @@ existing system rule from a C<user_prefs> file with C<spamd>.
 
 =item redirector_pattern	/pattern/modifiers
 
-A regex pattern that matches both the redirector site portion, and
-the target site portion of a URI.
+A regex pattern that extracts the target URI from a redirector URI that
+carries it in its text.  The target is added to the message's URIs, so URI
+rules and URIBL lookups see it as well as the redirector.  The Redirectors
+plugin, which follows HTTP redirects, is separate from this setting.
 
-Note: The target URI portion must be surrounded in parentheses and
-      no other part of the pattern may create a backreference.
+The pattern matches the whole redirector URI, including the target.  The
+target is the text matched by the first capturing group; use C<(?:...)>
+for any grouping before it.  A match counts only if the target contains a
+dot.  Each URI is checked against the redirector_pattern entries in turn,
+and the first match is used.
 
 Example: http://chkpt.zdnet.com/chkpt/whatever/spammer.domain/yo/dude
 
@@ -5024,8 +5032,9 @@ For example:
 	loadplugin MyPlugin plugintest.pm
 
 	if plugin (MyPlugin)
-	  header MY_PLUGIN_FOO	eval:check_for_foo()
-	  score  MY_PLUGIN_FOO	0.1
+	  header   MY_PLUGIN_FOO	eval:check_for_foo()
+	  describe MY_PLUGIN_FOO	Message contains foo
+	  score    MY_PLUGIN_FOO	0.1
 	endif
 
 =item ifplugin PluginModuleName

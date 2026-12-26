@@ -162,6 +162,14 @@ C<bar.com.uriblzone.net>, and C<foo.bar.co.uk> will look up
 C<bar.co.uk.uriblzone.net>.  Using tflag C<notrim> will force full hostname
 lookup, but the specific uribl must support this method.
 
+The domain portion is found with the registry boundary lists
+C<util_rb_tld>, C<util_rb_2tld>, C<util_rb_3tld> and C<util_rb_4tld> (see
+L<Mail::SpamAssassin::Conf>), which sa-update keeps current in
+F<20_aux_tlds.cf>.  A name in those lists is a boundary, so hosting
+services listed there are looked up one level below: with
+C<util_rb_2tld weebly.com>, C<www.foo.weebly.com> looks up
+C<foo.weebly.com.uriblzone.net>.
+
 If an URI consists of an IP address instead of a hostname, the IP address is
 looked up (using the standard reversed quads method) in each C<rhsbl_zone>.
 

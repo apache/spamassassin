@@ -46,11 +46,13 @@ might help fine-tuning settings.
 
 Examples of using X-Languages header directly in rules:
 
- header OK_LANGS X-Languages =~ /\ben\b/
- score OK_LANGS -1
+ header   OK_LANGS X-Languages =~ /\ben\b/
+ describe OK_LANGS Message text includes English
+ score    OK_LANGS -1
 
- header BAD_LANGS X-Languages =~ /\b(?:ja|zh)\b/
- score BAD_LANGS 1
+ header   BAD_LANGS X-Languages =~ /\b(?:ja|zh)\b/
+ describe BAD_LANGS Message text includes Japanese or Chinese
+ score    BAD_LANGS 1
 
 =cut
 

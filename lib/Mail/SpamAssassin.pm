@@ -492,6 +492,9 @@ which holds the entire contents of the message;  and $parse_now, which
 specifies whether or not to create a MIME tree at parse time or later
 as necessary.
 
+The returned object holds its own copy of the message, so the caller
+may discard or reuse I<$message> once parse() returns.
+
 The I<$parse_now> option, by default, is set to false (0).  This
 allows SpamAssassin to not have to generate the tree of internal
 data nodes if the information is not going to be used.  This is
@@ -842,9 +845,11 @@ sub finish_learner {
   1;
 }
 
-=item $f-E<gt>dump_bayes_db()
+=item $f-E<gt>dump_bayes_db($magic, $toks [, $regex])
 
-Dump the contents of the Bayes DB
+Print the contents of the Bayes DB: the non-token data if I<$magic> is
+true, and the tokens if I<$toks> is true.  The tokens are stored as
+hashes, which I<$regex> cannot usefully select.  Returns true on success.
 
 =cut
 
@@ -853,9 +858,12 @@ sub dump_bayes_db {
   $self->{bayes_scanner}->dump_bayes_db(@opts) if $self->{bayes_scanner};
 }
 
-=item $f-E<gt>dump_neuralnetwork_db()
+=item $f-E<gt>dump_neuralnetwork_db($magic, $toks [, $regex])
 
-Dump the contents of the NeuralNetwork plugin's data/stats.
+Print the contents of the NeuralNetwork plugin's data: the counts and
+model information if I<$magic> is true, and the vocabulary terms if
+I<$toks> is true, limited to those matching I<$regex> if given.  Returns
+true on success.
 
 =cut
 

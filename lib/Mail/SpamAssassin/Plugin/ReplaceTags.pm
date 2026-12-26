@@ -286,6 +286,7 @@ put them inside the rule itself for greater flexibility.
 
 Assign a valid regular expression to tagname.  The expression will be
 placed before each tag that is replaced.
+A rule uses it by including C<< <pre tagname> >> anywhere in its expression.
 
 =cut
 
@@ -299,6 +300,17 @@ placed before each tag that is replaced.
 
 Assign a valid regular expression to tagname.  The expression will be
 placed between each two immediately adjacent tags that are replaced.
+A rule uses it by including C<< <inter tagname> >> anywhere in its expression.
+For example,
+
+  replace_tag    A   [a@]
+  replace_tag    B   [b8]
+  replace_inter  W1  [\s.]{0,2}
+  body  EXAMPLE  /<inter W1><A><B>c/i
+  replace_rules  EXAMPLE
+
+matches as C</[a@][\s.]{0,2}[b8]c/i>: W1 goes between E<lt>AE<gt> and E<lt>BE<gt>,
+but not before the c, which is not a tag.
 
 =cut
 
@@ -312,6 +324,7 @@ placed between each two immediately adjacent tags that are replaced.
 
 Assign a valid regular expression to tagname.  The expression will be
 placed after each tag that is replaced.
+A rule uses it by including C<< <post tagname> >> anywhere in its expression.
 
 =cut
 

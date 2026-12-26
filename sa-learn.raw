@@ -680,8 +680,8 @@ Options:
  --plugin <name>       Which plugin --dump displays data for: Bayes
                        (default) or NeuralNetwork. Not supported with
                        --import, --clear, --backup or --restore.
-  --regexp <re>        For dump only, specifies which tokens to
-                       dump based on a regular expression.
+  --regexp <re>        For dump with --plugin NeuralNetwork, dump
+                       only the terms matching a regular expression.
  -f file, --folders=file  Read list of files/directories from file
  --dir                 Ignored; historical compatibility
  --file                Ignored; historical compatibility
@@ -689,6 +689,7 @@ Options:
  --mbx                 Input sources are in mbx format
  --max-size <b>        Skip messages larger than b bytes;
                        defaults to 500 KB, 0 implies no limit
+ -q, --quiet           Do not print the result of learning, sync or expiry
  --showdots            Show progress using dots
  --progress            Show progress using progress bar
  --no-sync             Skip synchronizing the database and journal
@@ -827,8 +828,9 @@ B<--plugin> (Bayes by default). Without an option or with the I<all>
 option, all magic tokens and data tokens will be displayed. I<magic> will
 only display magic tokens, and I<data> will only display the data tokens.
 
-Can also use the B<--regexp> I<RE> option to specify which tokens to
-display based on a regular expression.
+With B<--plugin> I<NeuralNetwork>, the B<--regexp> I<RE> option displays
+only the terms matching the regular expression I<RE>.  Bayes stores its
+tokens as hashes, which a regular expression cannot usefully select.
 
 =item B<--plugin> I<name>
 
@@ -880,6 +882,11 @@ this generally is not a problem.
 
 Use the specified path for locating the distributed configuration files.
 Ignore the default directories (usually C</usr/share/spamassassin> or similar).
+SpamAssassin finds the distributed rules, including those installed by
+sa-update, without this option; it is for testing a different set of rules.
+Site settings belong in the site configuration directory (see
+B<--siteconfigpath>): giving that directory to B<-C> uses it in place of
+the distributed rules.
 
 =item B<--siteconfigpath>=I<path>
 
@@ -895,6 +902,12 @@ used, and each will be considered a separate line of configuration.
 =item B<-p> I<prefs>, B<--prefspath>=I<prefs>, B<--prefs-file>=I<prefs>
 
 Read user score preferences from I<prefs> (usually C<$HOME/.spamassassin/user_prefs>).
+
+=item B<-q>, B<--quiet>
+
+Do not print how many messages were learned, or what a sync or expiry did.
+Errors and warnings are still printed.  With this option,
+C<sa-learn --sync --quiet> can run from cron without sending mail each time.
 
 =item B<--progress>
 

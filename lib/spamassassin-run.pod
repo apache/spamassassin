@@ -272,6 +272,11 @@ text will be.)
 
 Use the specified path for locating the distributed configuration files.
 Ignore the default directories (usually C</usr/share/spamassassin> or similar).
+SpamAssassin finds the distributed rules, including those installed by
+sa-update, without this option; it is for testing a different set of rules.
+Site settings belong in the site configuration directory (see
+B<--siteconfigpath>): giving that directory to B<-C> uses it in place of
+the distributed rules.
 
 =item B<--siteconfigpath>=I<path>
 

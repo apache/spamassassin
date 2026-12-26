@@ -3616,6 +3616,11 @@ Create user preferences files if they don't exist (default: don't).
 
 Use the specified path for locating the distributed configuration files.
 Ignore the default directories (usually C</usr/share/spamassassin> or similar).
+SpamAssassin finds the distributed rules, including those installed by
+sa-update, without this option; it is for testing a different set of rules.
+Site settings belong in the site configuration directory (see
+B<--siteconfigpath>): giving that directory to B<-C> uses it in place of
+the distributed rules.
 
 =item B<--siteconfigpath>=I<path>
 
@@ -3795,6 +3800,12 @@ Examples:
 	spamd -s null                 # the same as above
 	spamd -s file                 # log to file ./spamd.log
 	spamd -s /var/log/spamd.log   # log to file /var/log/spamd.log
+
+Control characters, backslashes and non-ASCII characters in log messages are
+written as escapes such as C<\r>, C<\\> and C<\x{XX}>.  With the environment
+variable C<SA_LOGGER_ESCAPE> set to 0 they are written unchanged, which keeps
+UTF-8 text readable and also passes control characters from message content,
+such as terminal escape sequences, to the log.
 
 If logging to a file is enabled and that log file is rotated, the spamd server
 must be restarted with a SIGHUP. (If the log file is just truncated, this is
