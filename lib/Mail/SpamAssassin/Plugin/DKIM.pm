@@ -1068,9 +1068,9 @@ sub _check_signature {
   # unless we use \015\012 instead of \r\n
   my $str = $pms->{msg}->get_pristine();
   $str = _prefer_author_signatures($pms, $str, $max_sigs);
-  # feeding large chunk to Mail::DKIM is _much_ faster than line-by-line.
-  # Convert every bare LF to CRLF: this normalizes a non-CRLF message and
-  # also fixes the LF-only lines a CRLF message's body can still contain.
+  # feeding large chunk to Mail::DKIM is _much_ faster than line-by-line
+  $str =~ s/\012/\015\012/gs  if $pms->{msg}->{line_ending} ne "\015\012";
+  # the body of a CRLF message can have lines that end in LF only
   $str =~ s/(?<!\015)\012/\015\012/gs;
 
   if (!_header_whitespace_ok(\$str)) {

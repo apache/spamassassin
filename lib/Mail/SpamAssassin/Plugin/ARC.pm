@@ -312,8 +312,8 @@ sub _check_signature {
   local $Mail::DKIM::ARC::Verifier::MAX_SIGNATURES_TO_PROCESS = $max_arc;
 
   my $str = $pms->{msg}->get_pristine();
-  # convert every bare LF to CRLF: this normalizes a non-CRLF message and
-  # also fixes the LF-only lines a CRLF message's body can still contain
+  $str =~ s/\012/\015\012/gs  if $pms->{msg}->{line_ending} ne "\015\012";
+  # the body of a CRLF message can have lines that end in LF only
   $str =~ s/(?<!\015)\012/\015\012/gs;
 
   if (!_header_whitespace_ok(\$str)) {
