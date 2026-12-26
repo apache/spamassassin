@@ -4,7 +4,7 @@ use lib '.'; use lib 't';
 use SATest; sa_t_init("authres");
 
 use Test::More;
-plan tests => 44;
+plan tests => 62;
 
 # ---------------------------------------------------------------------------
 
@@ -142,3 +142,51 @@ tstprefs("
 sarun ("-D authres -L -t < data/nice/authres 2>&1", \&patterns_run_cb);
 ok_all_patterns();
 
+## the envelope sender that a reused SPF result is for (bug 8669)
+
+tstlocalrules("
+  header SPF_OK  eval:check_for_spf_pass()
+  header SPF_WL  eval:check_for_spf_welcomelist_from()
+");
+
+foreach (
+  # smtp.mailfrom, envelope sender, welcomelist_auth, hit
+  [ 'example.com',       'user@example.com',     '*@example.com',     1 ],
+  [ '@Example.com',      'user@example.com',     'user@example.com',  1 ],
+  [ 'user@example.com',  'user@example.com',     'user@example.com',  1 ],
+  [ 'other@example.com', 'user@example.com',     'user@example.com',  0 ],
+  [ 'example.org',       'user@example.com',     '*@example.com',     0 ],
+  [ 'example.com',       'user@sub.example.com', '*@sub.example.com', 0 ],
+  [ 'ample.com',         'user@example.com',     '*@example.com',     0 ],
+  [ 'example.com',       'user@example.com.example.org', '*@example.com.example.org', 0 ],
+  [ 'mail.example.com',  'user@mail-example.com', '*@mail-example.com', 0 ],
+) {
+  my ($mailfrom, $sender, $welcome, $hit) = @$_;
+  tstprefs("
+    clear_internal_networks
+    clear_trusted_networks
+    internal_networks 212.17.35.15
+    trusted_networks 212.17.35.15
+    welcomelist_auth $welcome
+  ");
+  my $msg = "$workdir/authres_sender.eml";
+  open(my $fh, '>', $msg) or die $!;
+  print $fh <<"END";
+Return-Path: <$sender>
+Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=$mailfrom
+Received: from mail.example.com (mail.example.com [141.154.95.22])
+	by mx.example.net (Postfix) with ESMTP id 830E5115158
+	for <user\@example.net>; Tue, 15 May 2001 23:40:33 +0000
+From: user\@example.com
+Subject: test
+Message-Id: <1\@example.com>
+
+test
+END
+  close($fh) or die $!;
+  %patterns = (q{ SPF_OK } => 'pass');
+  %anti_patterns = ();
+  ($hit ? \%patterns : \%anti_patterns)->{' SPF_WL '} = "$mailfrom, $sender";
+  sarun ("-L -t < $msg", \&patterns_run_cb);
+  ok_all_patterns();
+}

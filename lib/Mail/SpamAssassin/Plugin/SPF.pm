@@ -741,6 +741,9 @@ sub _set_reused_sender {
 
   $sender //= '';
   $sender =~ s/^<(.*)>\z/$1/s;
+  # it can be only the domain (RFC 8601 2.7.2), keep an address in that domain
+  return if $sender =~ /^\@?([^\@]+)\z/ &&
+            ($scanner->{spf_sender} // '') =~ /\@\Q$1\E\z/i;
   if ($sender ne '') {
     $scanner->{spf_sender} = lc $sender;
   } elsif (defined $scanner->{spf_sender}) {
