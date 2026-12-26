@@ -82,17 +82,15 @@ tflags    TEST_REPLY_B		nopublish
 
 
 #References but no In-Reply-To
-header   __XM_GNUS		X-Mailer =~ /^Gnus v/
 header   __XM_MSOE5		X-Mailer =~ /^Microsoft Outlook Express 5/
 header   __XM_MSOE6		X-Mailer =~ /^Microsoft Outlook Express 6/
 header   __XM_MOZ4		X-Mailer =~ /^Mozilla 4/
 header   __XM_SKYRI		X-Mailer =~ /^SKYRiXgreen/
-header   __UA_GNUS		User-Agent =~ /^Gnus/
 header   __UA_KNODE		User-Agent =~ /^KNode/
 header   __UA_MUTT		User-Agent =~ /^Mutt/
 header   __UA_PAN		User-Agent =~ /^Pan/
 header   __UA_XNEWS		User-Agent =~ /^Xnews/
-meta     __NO_INR_YES_REF	(__XM_GNUS || __XM_MSOE5 || __XM_MSOE6 || __XM_MOZ4 || __XM_SKYRI || __UA_GNUS || __UA_KNODE || __UA_MUTT || __UA_PAN || __UA_XNEWS)
+meta     __NO_INR_YES_REF	(__XM_MSOE5 || __XM_MSOE6 || __XM_MOZ4 || __XM_SKYRI || __UA_KNODE || __UA_PAN || __UA_XNEWS)
 
 meta     NICE_REPLY_C		(__SUBJ_RE && __MISSING_REPLY && !__MISSING_REF && __NO_INR_YES_REF)
 tflags    NICE_REPLY_C		nice
