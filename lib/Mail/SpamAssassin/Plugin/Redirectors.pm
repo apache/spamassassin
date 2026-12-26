@@ -819,10 +819,8 @@ Example:
     if ($value eq '') {
       return $Mail::SpamAssassin::Conf::MISSING_REQUIRED_VALUE;
     }
-    my @values = split(/\s+/, $value);
-    my $domain = shift(@values);
-    my $ua = join('', @values);
-    $self->{url_redirector_custom_ua}->{lc $domain} = $ua;
+    my ($domain, $ua) = split(/\s+/, $value, 2);
+    $self->{url_redirector_custom_ua}->{lc $domain} = $ua // '';
   };
   push (@cmds, {
     setting => 'url_redirector_custom_user_agent',

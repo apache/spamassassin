@@ -157,8 +157,8 @@ my @embedded = (
 
 # +3 wrapper-param checks, +6 clear_url_redirector checks, +4 restore checks,
 # +2 is_admin checks, +3 user preferences checks,
-# +13 url_redirector_selenium_resource checks
-plan tests => scalar(@cases) + scalar(@embedded) + 3 + 6 + 4 + 2 + 3 + 13;
+# +13 url_redirector_selenium_resource checks, +2 custom user agent checks
+plan tests => scalar(@cases) + scalar(@embedded) + 3 + 6 + 4 + 2 + 3 + 13 + 2;
 
 for my $c (@cases) {
   my ($uri, $expect_method, $desc) = @$c;
@@ -364,5 +364,22 @@ url_redirector_selenium admin-sel.example
      'clear_url_redirector_selenium_resource removes a named host');
   $conf->parse_rules("clear_url_redirector_selenium_resource\n");
   is($res->(), '', 'clear_url_redirector_selenium_resource with no host removes them all');
+  $sa->finish();
+}
+
+# A custom user agent keeps its spaces (bug 8672).
+{
+  tstpre("loadplugin Mail::SpamAssassin::Plugin::Redirectors\n");
+  tstprefs(q{
+url_redirector_custom_user_agent Ua.example Mozilla/5.0 (X11; Linux  x86_64)
+url_shortener_custom_user_agent short.example curl/8.6.0
+});
+  my $sa = create_saobj();
+  $sa->init(1);
+  my $custom_ua = $sa->{conf}->{url_redirector_custom_ua};
+  is($custom_ua->{'ua.example'}, 'Mozilla/5.0 (X11; Linux  x86_64)',
+     'url_redirector_custom_user_agent keeps the spaces');
+  is($custom_ua->{'short.example'}, 'curl/8.6.0',
+     'url_shortener_custom_user_agent sets the same');
   $sa->finish();
 }
