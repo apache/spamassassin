@@ -70,7 +70,7 @@ describe __RDNS_DYNAMIC_IPADDR Relay HELO'd using suspicious hostname (IP addr 1
 # node-c-8b22.a2000.nl
 # cm89.omega139.maxonline.com.sg
 # cm114.gamma208.maxonline.com.sg
-header __RDNS_DYNAMIC_DHCP X-Spam-Relays-External =~ /^[^\]]+ rdns=(?>\S*?(?:cm|catv|docsis|cable|dsl|dhcp|cpe|node))[^\d\s]*\d+[^\d\s]+\d/i
+header __RDNS_DYNAMIC_DHCP X-Spam-Relays-External =~ /^[^\]]+ rdns=(?>\S*?(?:(?<![a-z])cm(?![a-z])|catv|docsis|cable|dsl|dhcp|cpe|node-))[^\d\s]*\d+[^\d\s]+\d/i
 describe __RDNS_DYNAMIC_DHCP Relay HELO'd using suspicious hostname (DHCP)
 
 # fia83-8.dsl.hccnet.nl [62.251.8.83]
