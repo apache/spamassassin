@@ -739,8 +739,9 @@ URI:
         }
       }
     }
-    foreach my $uri (@{$info->{cleaned}}) {
-      # Remove anchors and parameters from uris
+    foreach my $cleaned (@{$info->{cleaned}}) {
+      # Remove anchors and parameters from uris, in a copy
+      my $uri = $cleaned;
       $uri =~ s/(?:\#|\?).*//g;
       # check url
       push @filtered_uris, $opts->{case} ? $uri : lc($uri);

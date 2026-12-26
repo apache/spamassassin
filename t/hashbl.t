@@ -9,7 +9,7 @@ plan skip_all => "Can't use Net::DNS Safely"   unless can_use_net_dns_safely();
 
 # run many times to catch some random natured failures
 my $iterations = 5;
-plan tests => 17 * $iterations;
+plan tests => 18 * $iterations;
 
 # ---------------------------------------------------------------------------
 
@@ -20,6 +20,7 @@ plan tests => 17 * $iterations;
  q{ 1.0 X_HASHBL_NUM } => '',
  q{ 1.0 X_HASHBL_ONUM } => '',
  q{ 1.0 X_HASHBL_URI } => '',
+ q{ 1.0 X_URI_PARAM } => '',
  q{ 1.0 X_HASHBL_TAG } => '',
  q{ 1.0 META_HASHBL_EMAIL } => '',
  q{ 1.0 META_HASHBL_BTC } => '',
@@ -57,7 +58,7 @@ domain.com.hashbltest7.spamassassin.org
 fz20d9.hashbltest10.spamassassin.org
 fz2142.hashbltest10.spamassassin.org
 fz220b.hashbltest10.spamassassin.org
-fz2337.hashbltest10.spamassassin.org
+fz2333.hashbltest10.spamassassin.org
 );
 
 sub check_queries {
@@ -95,6 +96,7 @@ sub check_queries {
 tstpre(q{
 loadplugin Mail::SpamAssassin::Plugin::HashBL
 loadplugin Mail::SpamAssassin::Plugin::ReplaceTags
+loadplugin Mail::SpamAssassin::Plugin::URIDetail
 });
 
 tstlocalrules(q{
@@ -184,6 +186,10 @@ tstlocalrules(q{
   meta META_HASHBL_URI X_HASHBL_URI
   priority META_HASHBL_URI 2000
   priority X_HASHBL_URI 2000
+
+  # Bug 8668 - X_HASHBL_URI must not cut the parameters for later rules
+  uri_detail X_URI_PARAM cleaned =~ /\?id=1$/
+  priority X_URI_PARAM 2001
 });
 
 for (1 .. $iterations) {

@@ -346,7 +346,8 @@ sub check_phishing {
 
   my $uris = $pms->get_uri_detail_list();
   my $rulename = $pms->get_current_eval_rule_name();
-  while (my($uri, $info) = each %{$uris}) {
+  foreach my $uri (keys %{$uris}) {
+    my $info = $uris->{$uri};
     # we want to skip mailto: uris
     next if ($uri =~ /^mailto:/i);
 
@@ -354,15 +355,17 @@ sub check_phishing {
     next unless ($info->{hosts});
     next unless ($uri);
     if (($info->{types}->{a}) || ($info->{types}->{parsed})) {
-      # check url
-      $stripped_cluri = $uri;
-      $stripped_cluri =~ s/\?.*// if $phishing_uri_noparam;
-      if ( exists $self->{PHISHING}->{$stripped_cluri} ) {
-        $domain = $self->{main}->{registryboundaries}->uri_to_domain($uri);
-        $feedname = $self->{PHISHING}->{$stripped_cluri}->{phishinfo}->{$domain}[0];
-        dbg("HIT! $domain [$stripped_cluri] found in $feedname feed");
-        $pms->test_log("$feedname ($domain)", $rulename);
-        return 1;
+      # check url, as written and canonicalized
+      foreach my $cluri (@{$info->{cleaned} || [$uri]}) {
+        $stripped_cluri = $cluri;
+        $stripped_cluri =~ s/\?.*// if $phishing_uri_noparam;
+        if ( exists $self->{PHISHING}->{$stripped_cluri} ) {
+          $domain = $self->{main}->{registryboundaries}->uri_to_domain($cluri);
+          $feedname = $self->{PHISHING}->{$stripped_cluri}->{phishinfo}->{$domain}[0];
+          dbg("HIT! $domain [$stripped_cluri] found in $feedname feed");
+          $pms->test_log("$feedname ($domain)", $rulename);
+          return 1;
+        }
       }
     }
   }
