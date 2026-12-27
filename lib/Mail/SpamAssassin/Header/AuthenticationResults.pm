@@ -150,7 +150,7 @@ sub _parse_method_value {
 
     # Clean up method name: strip version suffix ("dkim / 1" -> "dkim", "dkim/1" -> "dkim")
     my $method = $name;
-    $method =~ s{\s*/\s*\d+\s*$}{};
+    $method =~ s{(?<!\s)\s*+/\s*+\d++\s*+$}{};
     $method = lc($method);
 
     $val =~ s/^\s+//; $val =~ s/\s+$//;
@@ -193,10 +193,8 @@ sub _parse_method_value {
             my ($ptype, $property) = (lc($1), lc($2));
             my $pval;
             # a quoted local part with its domain is one value
-            if (s/^("(?:[^"\\]++|\\.)*+"\@\S*)\s*//) {
-                $pval = $1;
-            } elsif (s/^$QUOTED_STRING\s*//) {
-                $pval = $1;
+            if (s/^"((?:[^"\\]++|\\.)*+)("\@\S*|"?)\s*//) {
+                $pval = length($2) > 1 ? "\"$1$2" : $1;
             } elsif (s/^(\S+)\s*//) {
                 $pval = $1;
             } else {
