@@ -59,7 +59,7 @@ describe FROM_NO_USER		From: has no local-part before @ sign
 
 # also 100% valid
 # bug 6149: avoid common .jp false positives
-header __PLING_QUERY		Subject =~ /\?.*!|!.*\?/
+header __PLING_QUERY		Subject =~ /\?[^?!\n]*!|![^?!\n]*\?/
 meta PLING_QUERY                (__PLING_QUERY && !__ISO_2022_JP_DELIM)
 describe PLING_QUERY		Subject has exclamation mark and question mark
 
@@ -183,15 +183,15 @@ ifplugin Mail::SpamAssassin::Plugin::HeaderEval
 meta __SUBJECT_NEEDS_MIME	__SUBJ_ILLEGAL_CHARS
 endif
 
-header __SUBJECT_ENCODED_QP	Subject:raw =~ /=\?\S+\?Q\?/i
-header __SUBJECT_ENCODED_B64	Subject:raw =~ /=\?\S+\?B\?/i
+header __SUBJECT_ENCODED_QP	Subject:raw =~ /(?:^|\s)(?>\S*?=\?)\S+\?Q\?/i
+header __SUBJECT_ENCODED_B64	Subject:raw =~ /(?:^|\s)(?>\S*?=\?)\S+\?B\?/i
 
 
 
 header __FROM_NEEDS_MIME	From:name:raw =~ /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\xff]/
 header __FROM_NEEDS_MIME2	From:name =~ /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\xff]/
-header __FROM_ENCODED_QP	From:raw =~ /=\?\S+\?Q\?/i
-header __FROM_ENCODED_B64	From:raw =~ /=\?\S+\?B\?/i
+header __FROM_ENCODED_QP	From:raw =~ /(?:^|\s)(?>\S*?=\?)\S+\?Q\?/i
+header __FROM_ENCODED_B64	From:raw =~ /(?:^|\s)(?>\S*?=\?)\S+\?B\?/i
 
 
 meta FROM_EXCESS_BASE64		__FROM_ENCODED_B64 && !__FROM_NEEDS_MIME2
@@ -352,7 +352,7 @@ describe SUBJ_YOUR_FAMILY	Subject contains "Your Family"
 header RCVD_FAKE_HELO_DOTCOM    Received =~ /^from (?:msn|yahoo|yourwebsite|lycos|excite|cs|aol|localhost|koreanmail|allexecs|mydomain|juno|eudoramail|compuserve|desertmail|excite|caramail)\.com \(/m
 describe RCVD_FAKE_HELO_DOTCOM  Received contains a faked HELO hostname
 
-header SUBJECT_DIET		Subject =~ /\bLose .*(?:pounds|lbs|weight)/i
+header SUBJECT_DIET		Subject =~ /^(?>.*?\bLose ).*(?:pounds|lbs|weight)/mi
 describe SUBJECT_DIET		Subject talks about losing pounds
 
 
@@ -365,7 +365,8 @@ header MIME_BOUND_MANY_HEX	Content-Type =~ /boundary="[\da-f]{8}(?:-[\da-f]{4}){
 describe MIME_BOUND_MANY_HEX	Spam tool pattern in MIME boundary
 
 # note: the first alternation is anchored for speed
-header TO_MALFORMED             To !~ /(?:^|[^\S"])(?:(?:\"[^\"]+\"|\S[^\s\@]*)\@\S+\.\S+|^\s*.+:\s*;|^\s*\"[^\"]+\":\s*;|^\s*\([^\)]*\)\s*$|<\S[^\s!]*\!\S+>|^\s*$)/ [if-unset: unset@unset.unset]
+# (?:.+|(?<=[^\S\n])) is "at least one character before the colon" after the \s*+
+header TO_MALFORMED             To !~ /(?:^|[^\S"])(?:(?:\"[^\"]+\"|\S[^\s\@]*)\@\S+\.\S+|^\s*+(?:.+|(?<=[^\S\n])):\s*;|^\s*\"[^\"]+\":\s*;|^\s*\([^\)]*\)\s*$|<\S[^\s!]*\!\S+>|^\s*$)/ [if-unset: unset@unset.unset]
 describe TO_MALFORMED           To: has a malformed address
 
 header __CD                     exists:Content-Disposition
@@ -402,14 +403,14 @@ header FROM_DOMAIN_NOVOWEL	From =~ /\@[^\s\@]*[bcdfgjklmnpqrstvwxz]{7}/i
 describe FROM_DOMAIN_NOVOWEL	From: domain has series of non-vowel letters
 tflags FROM_DOMAIN_NOVOWEL userconf     # lock scores low
 
-header FROM_LOCAL_NOVOWEL	From =~ /[bcdfgjklmnpqrstvwxz]{7}\S*\@/i
+header FROM_LOCAL_NOVOWEL	From =~ /(?:^|\s)(?>\S*?[bcdfgjklmnpqrstvwxz]{7})\S*\@/i
 describe FROM_LOCAL_NOVOWEL	From: localpart has series of non-vowel letters
 tflags FROM_LOCAL_NOVOWEL userconf     # lock scores low
 
-header FROM_LOCAL_HEX		From =~ /[0-9a-f]{11}\S*\@/i
+header FROM_LOCAL_HEX		From =~ /(?:^|\s)(?>\S*?[0-9a-f]{11})\S*\@/i
 describe FROM_LOCAL_HEX		From: localpart has long hexadecimal sequence
 
-header FROM_LOCAL_DIGITS	From =~ /\d{11}\S*\@/i
+header FROM_LOCAL_DIGITS	From =~ /(?:^|\s)(?>\S*?\d{11})\S*\@/i
 describe FROM_LOCAL_DIGITS	From: localpart has long digit sequence
 
 header __TOCC_EXISTS		exists:ToCc

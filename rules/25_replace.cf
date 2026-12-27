@@ -91,9 +91,11 @@ replace_tag	WS	(?:=?\s|[\xe2](?:[\x80][\x80\x81\x82\x83\x84\x85\x86\x87\x88\x89\
 replace_tag	CUR	[\$\xa5\xa3\xa4\xa2]
 
 replace_inter	SP	[\s\d_*\$\%(),.:;?!}{\[\]|\/?^\#~\xa1`'+-]
-replace_inter	W1	\W?
-replace_inter	W2	\W{0,2}
-replace_inter	W3	\W{0,3}
+# no byte of a character in these fillers, except as a whole character: with \W a
+# byte can belong to the filler or to the letter, which is very slow
+replace_inter	W1	[^\w\x80-\xff]?
+replace_inter	W2	(?:[^\w\x80-\xff]{1,2}|[\xc2\xcc\xcd][\x80-\xbf])?
+replace_inter	W3	(?:[^\w\x80-\xff]{1,3}|[\xc2\xcc\xcd][\x80-\xbf]|[\xe2\xef][\x80-\xbf]{2})?
 
 replace_post	P2	{1,2}
 replace_post	P3	{1,3}
@@ -105,7 +107,8 @@ header SUBJECT_FUZZY_MEDS	Subject =~ /(?:\b|_)(?!meds)<M><E><D><S>(?:\b|_)/i
 describe SUBJECT_FUZZY_MEDS	Attempt to obfuscate words in Subject:
 replace_rules SUBJECT_FUZZY_MEDS
 
-header __SUBJECT_FUZZY_VPILL	Subject =~ /<inter W2><post P3>(?!viagra)<V><I><A><G><R><A>/i
+# no filler is inserted after a ")", so W2 is written out there
+header __SUBJECT_FUZZY_VPILL	Subject =~ /<inter W2><post P3>(?!viagra)(?><V><I><A><G>)(?:[^\w\x80-\xff]{1,2}|[\xc2\xcc\xcd][\x80-\xbf])?<R><A>/i
 replace_rules __SUBJECT_FUZZY_VPILL
 meta SUBJECT_FUZZY_VPILL	__SUBJECT_FUZZY_VPILL && !FUZZY_VPILL
 describe SUBJECT_FUZZY_VPILL	Attempt to obfuscate words in Subject:

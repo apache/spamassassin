@@ -80,7 +80,7 @@ header __RDNS_NO_SUBDOM	X-Spam-Relays-External =~ /^[^\]]+ rdns=[^. ]*\.\w+ /
 
 header __RDNS_IS_WWW	X-Spam-Relays-External =~ /^[^\]]+ rdns=www\./
 header __RELAY_THRU_WWW	Received =~ /from (?:[^ \@]+\@)?www\./
-header __FROM_WEB_DAEMON From:addr =~ /(?:apache|www|web|tomcat|\biis\b).*\@/i
+header __FROM_WEB_DAEMON From:addr =~ /^(?>.*?(?:apache|www|web|tomcat|\biis\b)).*\@/mi
 meta	 KHOP_FROM_WWW	(__RDNS_IS_WWW || __RELAY_THRU_WWW) && ! (__FROM_WEB_DAEMON || __MSGID_JAVAMAIL)
 
 # a REALLY simple test...
@@ -148,7 +148,7 @@ tflags   HELO_NO_DOMAIN	publish
 # because they have such similar definitions, numbers, and merits
 
 header __NAME_IS_EMAIL	From:raw =~ /\w\@[\w.-]+\.\w\w+["'`]*\s*<\w+\@\w/
-header __NAME_EQ_EMAIL	From:raw =~ /([\w+.-]+\@[\w.-]+\.\w\w+)["'`\s]*<\s*\1>/i
+header __NAME_EQ_EMAIL	From:raw =~ /([\w+.-]{1,64}\@[\w.-]+\.\w\w+)["'`\s]*<\s*\1>/i
 meta	 NAME_EMAIL_DIFF	__NAME_IS_EMAIL && ! __NAME_EQ_EMAIL
 describe NAME_EMAIL_DIFF	Sender NAME is an unrelated email address
 #score	 NAME_EMAIL_DIFF	0.375 # tot=0.5, low for noreply@dom  20090811

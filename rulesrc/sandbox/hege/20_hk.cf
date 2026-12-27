@@ -256,8 +256,8 @@ endif
 
 ifplugin Mail::SpamAssassin::Plugin::MIMEHeader
 
-mimeheader	__HK_SPAMMY_CTFN	Content-Type =~ /name=.*?(?:lot(?:eri[ej]|t(?:ery|o))|award|prize|winn(?:er|ing)|microsoft|congrat|urgent)/mi
-mimeheader	__HK_SPAMMY_CDFN	Content-Disposition =~ /name=.*?(?:lot(?:eri[ej]|t(?:ery|o))|award|prize|winn(?:er|ing)|microsoft|congrat|urgent)/mi
+mimeheader	__HK_SPAMMY_CTFN	Content-Type =~ /^(?>.*?name=).*?(?:lot(?:eri[ej]|t(?:ery|o))|award|prize|winn(?:er|ing)|microsoft|congrat|urgent)/mi
+mimeheader	__HK_SPAMMY_CDFN	Content-Disposition =~ /^(?>.*?name=).*?(?:lot(?:eri[ej]|t(?:ery|o))|award|prize|winn(?:er|ing)|microsoft|congrat|urgent)/mi
 meta		HK_SPAMMY_FILENAME	__HK_SPAMMY_CTFN || __HK_SPAMMY_CDFN
 
 mimeheader	HK_CTE_RAW		Content-Transfer-Encoding =~ /^raw$/

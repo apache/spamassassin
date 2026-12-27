@@ -196,7 +196,7 @@ meta __CRBOUNCE_SI    (__CRBOUNCE_SI1 && __CRBOUNCE_SI2)
 # sure which
 header __CRBOUNCE_GETRESP Return-Path =~ /<bounce\S[^\s\@]*\@\S+\.getresponse\.com>/
 
-header __CRBOUNCE_TMDA  Message-Id =~ /\@\S+\-tmda\-confirm>$/
+header __CRBOUNCE_TMDA  Message-Id =~ /(?:^|\s)[^\s\@]*\@\S+\-tmda\-confirm>$/
 header __CRBOUNCE_ASK   X-AskVersion =~ /\d/
 header __CRBOUNCE_SZ    X-Spamazoid-MD =~ /\d/
 header __CRBOUNCE_SPAMLION Spamlion =~ /\S/

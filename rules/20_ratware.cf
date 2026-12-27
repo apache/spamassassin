@@ -59,7 +59,7 @@ header __WACKY_SENDMAIL_VERSION Received =~ /\/CWT\/DCE\)/
 
 header __GROUPSIO_MSGID		MESSAGEID =~ /^<[[:xdigit:]]+\.[[:xdigit:]]+\@groups.io>$/m
 
-header __HAS_XORIGMSGID		X-Orig-Message-Id =~ /^<.+\@.+>$/m
+header __HAS_XORIGMSGID		X-Orig-Message-Id =~ /^<.[^\@\n]*\@.+>$/m
 
 meta   __GROUPSIO_GATED		__GROUPSIO_MSGID && __HAS_XORIGMSGID
 

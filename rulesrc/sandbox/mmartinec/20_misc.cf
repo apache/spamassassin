@@ -44,7 +44,7 @@ describe MSGID_WSP_TRAIL Trailing whitespace before '>' in Message-ID header
 header   __MSGID_NOFQDN1  Message-ID =~ /<[^\@]*>/m
 meta     MSGID_NOFQDN1    __MSGID_NOFQDN1
 describe MSGID_NOFQDN1    Message-ID with no domain name
-header   __MSGID_NOFQDN2  Message-ID =~ /<.*\@[A-Za-z0-9]+>/m
+header   __MSGID_NOFQDN2  Message-ID =~ /^[^<\n]*<.*\@[A-Za-z0-9]+>/m
 meta     MSGID_NOFQDN2    __MSGID_NOFQDN2
 describe MSGID_NOFQDN2    Message-ID without a fully-qualified domain name
 
