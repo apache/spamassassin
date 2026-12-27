@@ -2861,7 +2861,11 @@ sub _load_meta {
     } or dbg("Failed to load SQL meta: " . ($@ || 'unknown'));
     return { _learns_since_retrain => $counter, _tbuf => \%buf };
   } else {
-    my $vocab = $self->{_last_train_vocab} // {};
+    my $vocab = $self->{_last_train_vocab};
+    if (!$vocab) {
+      my $dir = $conf->{neuralnetwork_data_dir};
+      $vocab = defined $dir ? $self->_load_vocabulary($conf, untaint_file_path($dir), 1) : {};
+    }
     my $tb = ref($vocab->{_tbuf}) eq 'HASH'
       ? $vocab->{_tbuf} : { spam => [], ham => [] };
     return { _learns_since_retrain => $vocab->{_learns_since_retrain} || 0,

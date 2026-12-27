@@ -12,7 +12,7 @@ use constant HAS_SQLITE => eval { require DBD::SQLite; 1 };
 use constant HAS_AI_FANN => eval { require AI::FANN; 1 };
 
 plan skip_all => 'AI::FANN not installed' unless HAS_AI_FANN;
-plan tests => 50;
+plan tests => 53;
 
 sub nn_reinit {
   my $extra = shift || '';
@@ -337,6 +337,12 @@ like($nn_dump_output, qr/non-token data: neuralnetwork nspam/,
      '--dump --plugin NeuralNetwork shows nspam stat');
 like($nn_dump_output, qr/non-token data: neuralnetwork nham/,
      '--dump --plugin NeuralNetwork shows nham stat');
+like($nn_dump_output, qr{ 1 +0  non-token data: neuralnetwork training buffer spam$}m,
+     '--dump --plugin NeuralNetwork shows the buffered spam without SQL');
+like($nn_dump_output, qr{ 1 +0  non-token data: neuralnetwork training buffer ham$}m,
+     '--dump --plugin NeuralNetwork shows the buffered ham without SQL');
+like($nn_dump_output, qr{ [1-9]\d* +0  non-token data: neuralnetwork learns since retrain$}m,
+     '--dump --plugin NeuralNetwork shows the learns since retrain without SQL');
 
 my $bayes_dump_output = '';
 ok(salearnrun("--dump magic", sub { $bayes_dump_output = join('', <IN>); }));
