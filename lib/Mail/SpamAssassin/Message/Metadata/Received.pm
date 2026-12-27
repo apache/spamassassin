@@ -469,7 +469,7 @@ sub parse_received_line {
     $auth = "GMX ($4 / $3)";
   }
   # Critical Path Messaging Server
-  elsif (/ \(authenticated as / && /\) by .+ \(\d{1,2}\.\d\.\d{3}(?:\.\d{1,3})?\) \(authenticated as .+\) id /) {
+  elsif (/ \(authenticated as / && /^(?>.*?\) by )(?>.+? \(\d{1,2}\.\d\.\d{3}(?:\.\d{1,3})?\) \(authenticated as ).+\) id /) {
     $auth = 'CriticalPath';
   }
   # Postfix 2.3 and later with "smtpd_sasl_authenticated_header yes"
