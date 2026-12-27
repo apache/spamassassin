@@ -8,7 +8,7 @@ use SATest; sa_t_init("uri");
 use constant HAS_LIBIDN => eval { require Net::LibIDN; };
 use constant HAS_LIBIDN2 => eval { require Net::LibIDN2; };
 
-my $tests = 125;
+my $tests = 126;
 $tests += 7 if (HAS_LIBIDN);
 $tests += 7 if (HAS_LIBIDN2);
 
@@ -326,6 +326,14 @@ ok(try_canon([
    ], [
    'http://0313.00.0161.012/x',
    'http://203.0.113.10/x',
+       ]));
+
+# Bug 8358
+ok(try_canon([
+   'about:https://www.example.com/x',
+   ], [
+   'about:https://www.example.com/x',
+   'https://www.example.com/x',
        ]));
 
 # Firefox like foo -> www.foo.com rewrite

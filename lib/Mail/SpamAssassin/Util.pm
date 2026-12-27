@@ -1717,6 +1717,9 @@ sub uri_list_canonicalize {
     # ones with front slashes.
     $nuri =~ tr{\\}{/};
 
+    # about:https://www.foo.biz -> https://www.foo.biz (Bug 8358)
+    $nuri =~ s/^about:(?=https?:)//i;
+
     # http:www.foo.biz -> http://www.foo.biz
     # http://///www.foo.biz -> http://www.foo.biz (Bug 8288)
     $nuri =~ s{^(https?:)/*}{$1//}i;
