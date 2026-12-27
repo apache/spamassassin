@@ -50,7 +50,7 @@ BEGIN {
 	MAX_PDF_TEXT_LENGTH MAX_ZIP_HEADERS
 	MAX_URIDNSBL_NS_RECORDS MAX_URIDNSBL_NS_ADDRESSES
 	MAX_URIDNSBL_HOST_ADDRESSES MAX_URIDNSBL_ANSWER_RECORDS
-	MAX_ASKDNS_TAG_VALUES MAX_ADSP_DOMAINS
+	MAX_ASKDNS_TAG_VALUES MAX_ADSP_DOMAINS MAX_DKIM_WELCOMELIST_AUTHORS
 	RULENAME_RE IS_RULENAME
 	META_RULES_MATCHING_RE
   );
@@ -430,6 +430,10 @@ use constant MAX_ASKDNS_TAG_VALUES => 20;
 
 # maximum author domains of a message whose ADSP the DKIM plugin looks up
 use constant MAX_ADSP_DOMAINS => 20;
+
+# a message with more author addresses is not checked against the DKIM
+# welcomelists
+use constant MAX_DKIM_WELCOMELIST_AUTHORS => 100;
 
 # used for meta rules and "if" conditionals in Conf::Parser
 use constant ARITH_EXPRESSION_LEXER => qr/(?:

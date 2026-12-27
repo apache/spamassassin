@@ -135,7 +135,7 @@ use Mail::SpamAssassin::Plugin;
 use Mail::SpamAssassin::Logger;
 use Mail::SpamAssassin::Timeout;
 use Mail::SpamAssassin::Util qw(idn_to_ascii);
-use Mail::SpamAssassin::Constants qw(MAX_ADSP_DOMAINS);
+use Mail::SpamAssassin::Constants qw(MAX_ADSP_DOMAINS MAX_DKIM_WELCOMELIST_AUTHORS);
 use version;
 
 use strict;
@@ -1449,6 +1449,10 @@ sub _check_dkim_welcomelist {
   my $authors_str = join(", ", @{$pms->{dkim_author_addresses}});
   if ($authors_str eq '') {
     dbg("dkim: check_dkim_welcomelist: could not find author address");
+    return;
+  }
+  if (@{$pms->{dkim_author_addresses}} > MAX_DKIM_WELCOMELIST_AUTHORS) {
+    dbg("dkim: check_dkim_welcomelist: too many author addresses");
     return;
   }
 
