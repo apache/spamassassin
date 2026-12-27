@@ -511,6 +511,11 @@ sub _check_spf {
 	  # RFC 7208 9.1: envelope-from is a mailbox
 	  $self->_set_reused_sender($scanner, ($kv->{'envelope-from'} // '') =~ /\@/
 	      ? $kv->{'envelope-from'} : undef) if !$identity;
+	  # is the HELO result for the last external relay?
+	  my $lasthop = $scanner->{relays_external}->[0];
+	  $scanner->{spf_helo_lasthop} = 1 if $identity &&
+	    ($kv->{'client-ip'} // '') eq $lasthop->{ip} &&
+	    lc($kv->{helo} // '') eq $lasthop->{lc_helo};
 	  dbg("spf: re-using %s result from Received-SPF header: %s",
               ($identity ? 'helo' : 'mfrom'), $result);
 
@@ -609,6 +614,7 @@ sub _check_spf {
       return;
     }
     dbg("spf: checking HELO (helo=$helo, ip=$ip)");
+    $scanner->{spf_helo_lasthop} = 1;
   } else {
     # TODO: we're supposed to use the helo domain as the sender identity (for
     # mfrom checks) if the sender is the null sender, however determining that

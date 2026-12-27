@@ -363,6 +363,13 @@ sub _check_dmarc {
   elsif ($pms->{spf_helo_neutral})   { $spf_helo_status = 'neutral'; }
   elsif ($pms->{spf_helo_softfail})  { $spf_helo_status = 'softfail'; }
 
+  # the HELO name stands in for a null envelope sender (RFC 7208 2.4)
+  if (!defined $mfrom_domain && $pms->{spf_helo_lasthop} &&
+        is_fqdn_valid($lasthop->{lc_helo}) &&
+        (($pms->get('EnvelopeFrom'))[0] // 'unknown') eq '') {
+    ($mfrom_domain, $spf_status) = ($lasthop->{lc_helo}, $spf_helo_status);
+  }
+
   my $dmarc = Mail::DMARC::PurePerl->new();
   # our resolver's settings, but each lookup is resent after 1 s, 3 s in all
   my $res = $self->{main}->{resolver}->get_resolver;
@@ -396,17 +403,17 @@ sub _check_dmarc {
   my $timer = Mail::SpamAssassin::Timeout->new(
                 { secs => $timeout, deadline => $pms->{master_deadline} });
   my $err = $timer->run_and_catch(sub {
+    # the HELO result only when there is no envelope sender domain
     $dmarc->spf([
       (defined $mfrom_domain ? {
         scope  => 'mfrom',
         domain => $mfrom_domain,
         result => $spf_status,
-      } : ()),
-      {
+      } : {
         scope  => 'helo',
         domain => $lasthop->{lc_helo},
         result => $spf_helo_status,
-      },
+      }),
     ]);
     $result = $dmarc->validate();
   });
