@@ -35,10 +35,10 @@ tflags HIGH_CODEPAGE_URI       userconf
 # Redirector URI patterns
 redirector_pattern	/^http:\/\/chkpt\.zdnet\.com\/chkpt\/\w+\/(.*)$/i
 redirector_pattern	/^http:\/\/www(?:\d+)?\.nate\.com\/r\/\w+\/(.*)$/i
-redirector_pattern	/^http:\/\/.+\.gov\/(?:.*\/)?externalLink\.jhtml\?.*url=(.*?)(?:&.*)?$/i
+redirector_pattern	/^http:\/\/(?>.+?\.gov(?=\/))(?>.*?\/externalLink\.jhtml\?).*url=(.*?)(?:&.*)?$/i
 redirector_pattern	/^http:\/\/redir\.internet\.com\/.+?\/.+?\/(.*)$/i
-redirector_pattern	/^http:\/\/(?:.*?\.)?adtech\.de\/.*(?:;|\|)link=(.*?)(?:;|$)/i
-redirector_pattern	m'^http.*?/redirect\.php\?.*(?<=[?&])goto=(.*?)(?:$|[&\#])'i
+redirector_pattern	/^http:\/\/(?>(?:.*?\.)??adtech\.de\/).*(?:;|\|)link=(.*?)(?:;|$)/i
+redirector_pattern	m'^(?>http.*?/redirect\.php\?).*(?<=[?&])goto=(.*?)(?:$|[&\#])'i
 redirector_pattern      m'^https?:/*(?:[^/]+\.)?emf\d\.com/r\.cfm.*?&r=(.*)'i
 
 uri NUMERIC_HTTP_ADDR		m{^https?://[\d.]+(?:[:/?\#]|$)}i
