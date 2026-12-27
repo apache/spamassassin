@@ -974,6 +974,11 @@ sub forget_message {
     my $deleted_count = 0;
     # the vocabulary counts do not have the tokens of a buffered message yet
     my $buffered = $self->_delete_from_training_buffer($flag, $tokens_ref);
+    if (!defined $buffered) {
+      info("Cannot access the training buffer, message $msgid not forgotten");
+      $self->{forgetting} = undef;
+      return 0;
+    }
     if (!$buffered && ref $tokens_ref eq 'ARRAY' && @$tokens_ref) {
         my %token_total;
         foreach my $t (@$tokens_ref) {
@@ -981,7 +986,7 @@ sub forget_message {
         }
 
         my $is_spam = ($flag eq 'S') ? 1 : 0;
-        eval {
+        my $decremented = eval {
           $self->{dbh}->begin_work();
 
           my $update_sql = "
@@ -1026,8 +1031,13 @@ sub forget_message {
         } or do {
           my $err = $@ || 'unknown';
           eval { $self->{dbh}->rollback() if !$self->{dbh}{AutoCommit} };
-          dbg("Failed to decrement vocabulary during forget: $err");
+          info("Cannot update the vocabulary, message $msgid not forgotten: $err");
+          0;
         };
+        if (!$decremented) {
+          $self->{forgetting} = undef;
+          return 0;
+        }
     }
 
     my $del_sql = "
@@ -1055,6 +1065,7 @@ sub forget_message {
     }
 
     # Training data was removed, retrain so the model stays consistent
+    my $model_rebuilt = 0;
     if ($deleted_count > 0 || $buffered) {
       my $nn_data_dir  = Mail::SpamAssassin::Util::untaint_file_path($conf->{neuralnetwork_data_dir});
       my $dataset_path = $self->_model_path($nn_data_dir);
@@ -1094,7 +1105,7 @@ sub forget_message {
                   _rename_or_copy($tmp_path, $dataset_path)
                     or die "rename/copy failed: $!";
                   $tmp_path = undef;
-                  1;
+                  $model_rebuilt = 1;
                 } or do {
                   info("NeuralNetwork: Could not persist retrained model after forget: " . ($@ || 'unknown'));
                   unlink($tmp_path) if defined $tmp_path && -f $tmp_path;
@@ -1115,6 +1126,11 @@ sub forget_message {
           }
         }
       }
+    }
+
+    # otherwise rebuild the model at the next learn
+    if (!$model_rebuilt && $conf->{neuralnetwork_retrain_interval} > 0) {
+      $self->_save_meta($conf, undef, $conf->{neuralnetwork_retrain_interval}, undef, 0);
     }
 
     $self->{forgetting} = undef;
@@ -2353,7 +2369,8 @@ sub _flush_training_buffer {
 # Deletes the slot of a message from the SQL training buffer. A slot has no
 # message-id, so it is found by its tokens. The tokens of URIs are not compared,
 # since plugins may add other URIs when a message is scanned and auto-learned.
-# Returns true if a slot was deleted.
+# Returns 1 if a slot was deleted, 0 if the message is not in the buffer and
+# undef on error, when it is not known whether the message was counted.
 sub _delete_from_training_buffer {
   my ($self, $flag, $tokens_ref) = @_;
   return 0 unless $self->{dbh} && ref($tokens_ref) eq 'ARRAY' && @$tokens_ref;
@@ -2365,8 +2382,19 @@ sub _delete_from_training_buffer {
     utf8::encode($t) if utf8::is_utf8($t);  # SQLite returns bytes
     $counts{$t}++ if $t !~ /^[UD]\*/;
   }
+
+  # a learn must not move the buffer to the vocabulary in the meantime
+  my $conf = $self->{main}->{conf};
+  my $locker = $self->{main}->{locker};
+  my $model_path = untaint_file_path($self->_model_path($conf->{neuralnetwork_data_dir}));
+  my $locked = eval { $locker->safe_lock($model_path, $conf->{neuralnetwork_lock_timeout}) };
+  if (!$locked) {
+    dbg("Cannot acquire lock on '$model_path': " . ($@ || 'timeout'));
+    return;
+  }
+
   my $deleted = 0;
-  eval {
+  my $ok = eval {
     my %slots;
     my $sth = $self->{dbh}->prepare(
       "SELECT slot, token, count FROM neural_training_buffer WHERE username=? AND class=?"
@@ -2389,8 +2417,10 @@ sub _delete_from_training_buffer {
       last;
     }
     1;
-  } or dbg("Failed to delete from the training buffer: " . ($@ || 'unknown'));
-  return $deleted;
+  };
+  dbg("Failed to delete from the training buffer: " . ($@ || 'unknown')) unless $ok;
+  $locker->safe_unlock($model_path);
+  return $ok ? $deleted : undef;
 }
 
 # Returns true if the SQL training buffer has enough staged tokens to warrant

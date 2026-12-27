@@ -12,7 +12,7 @@ use constant HAS_SQLITE => eval { require DBD::SQLite; 1 };
 use constant HAS_AI_FANN => eval { require AI::FANN; 1 };
 
 plan skip_all => 'AI::FANN not installed' unless HAS_AI_FANN;
-plan tests => 53;
+plan tests => 58;
 
 sub nn_reinit {
   my $extra = shift || '';
@@ -243,21 +243,51 @@ SKIP: {
 # Forgetting a message removes all its tokens from the SQL vocabulary
 
 SKIP: {
-  skip 'DBD::SQLite not installed', 2 unless HAS_SQLITE;
+  skip 'DBD::SQLite not installed', 7 unless HAS_SQLITE;
 
   nn_reinit("neuralnetwork_dsn dbi:SQLite:$userstate/NN/neural.db
   neuralnetwork_retrain_interval 1");
 
-  my $spam_count = sub {
+  my $select = sub {
     my $dbh = DBI->connect("dbi:SQLite:$userstate/NN/neural.db", "", "", { RaiseError => 1 });
-    return $dbh->selectrow_array("SELECT SUM(spam_count) FROM neural_vocabulary
+    return $dbh->selectrow_array($_[0]);
+  };
+  my $spam_count = sub {
+    return $select->("SELECT SUM(spam_count) FROM neural_vocabulary
       WHERE keyword LIKE 'U*%' OR keyword LIKE 'D*%'");
+  };
+  my $counter = sub {
+    return $select->("SELECT value FROM neural_vars WHERE variable = 'learns_since_retrain'");
+  };
+  my $change = sub {
+    my $dbh = DBI->connect("dbi:SQLite:$userstate/NN/neural.db", "", "", { RaiseError => 1 });
+    $dbh->do($_) for @_;
   };
   salearnrun("-L --spam data/spam/001", undef);
   salearnrun("-L --ham  data/nice/001", undef);
-  ok($spam_count->() > 0, 'SQLite backend: the tokens of URIs are learned');
+  my $learned = $spam_count->();
+  ok($learned > 0, 'SQLite backend: the tokens of URIs are learned');
+  is($counter->(), 0, 'SQLite backend: the model was just rebuilt');
+
+  # nothing is forgotten if the training buffer or the vocabulary fails
+  $change->("ALTER TABLE neural_training_buffer RENAME TO saved",
+    "CREATE TABLE neural_training_buffer (broken INTEGER)");
+  salearnrun("-L --forget data/spam/001", undef);
+  is($spam_count->(), $learned, 'SQLite backend: no count changes without the training buffer');
+  $change->("DROP TABLE neural_training_buffer",
+    "ALTER TABLE saved RENAME TO neural_training_buffer",
+    "CREATE TRIGGER broken BEFORE UPDATE ON neural_vocabulary
+       BEGIN SELECT RAISE(ABORT, 'broken'); END");
+  salearnrun("-L --forget data/spam/001", undef);
+  is($select->("SELECT COUNT(*) FROM neural_seen WHERE flag = 'S'"), 1,
+     'SQLite backend: a failed forget can be repeated');
+  $change->("DROP TRIGGER broken");
+
   salearnrun("-L --forget data/spam/001", undef);
   is($spam_count->(), 0, 'SQLite backend: the tokens of URIs are forgotten');
+  is($select->("SELECT COUNT(*) FROM neural_seen WHERE flag = 'S'"), 0,
+     'SQLite backend: the message is forgotten');
+  is($counter->(), 1, 'SQLite backend: the next learn rebuilds the model');
 }
 
 # Without SQL, learned messages are tracked and can be forgotten or corrected
