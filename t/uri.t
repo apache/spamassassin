@@ -8,7 +8,7 @@ use SATest; sa_t_init("uri");
 use constant HAS_LIBIDN => eval { require Net::LibIDN; };
 use constant HAS_LIBIDN2 => eval { require Net::LibIDN2; };
 
-my $tests = 111;
+my $tests = 125;
 $tests += 7 if (HAS_LIBIDN);
 $tests += 7 if (HAS_LIBIDN2);
 
@@ -403,6 +403,48 @@ ok(try($base, "g?y/../x", "http://a/b/c/g?y/../x"));
 ok(try($base, "g#s/./x", "http://a/b/c/g#s/./x"));
 ok(try($base, "g#s/../x", "http://a/b/c/g#s/../x"));
 ok(try($base, "http:g", "http://a/b/c/g"));
+ok(try("http://a/b/../c/", "../g", "http://a/g"));
+ok(try("ab/", "../c", "/c"));
+ok(try("", "ab/../c", "/c"));
+
+my $html = Mail::SpamAssassin::HTML->new(0, 1);
+$html->parse(q{<base href="http://a/b/../c/index.html"><a href="../g">x</a>});
+ok($html->get_results()->{uri_detail}{"http://a/g"});
+
+# the total length of the URIs is limited, a new host is still taken
+my $long = "http://b.com/" . ("x" x 8000);
+$msg->add_uri_detail_list($long . $_) for (1..70);
+$msg->add_uri_detail_list("http://c.com/");
+ok($mail->{uri_count_truncated} && !$msg->{uri_detail_list}->{$long . 70});
+ok($msg->{uri_detail_list}->{"http://c.com/"});
+
+$html = Mail::SpamAssassin::HTML->new(0, 1);
+$html->parse(q{<base href="http://b.com/} . ("x" x 8100) . q{/">} .
+  join("", map { "<img src=$_>" } ("y" x 200, 1..70, "//c.com/")));
+my $res = $html->get_results();
+ok($res->{uri_count_truncated} && @{$res->{uri}} < 70 && $res->{uri_detail}{"http://c.com/"});
+ok(!grep { length > 8192 } @{$res->{uri}});
+
+$html = Mail::SpamAssassin::HTML->new(0, 1);
+$html->parse(join("", map { "<img src=data:image/png;base64," . ("x" x 8000) . "$_>" } (1..70)));
+ok(!$html->get_results()->{uri_count_truncated});
+
+# each cleaned form of a new URI counts, an inline image does not
+$msg = Mail::SpamAssassin::PerMsgStatus->new($sa, $sa->parse("\n"));
+$msg->add_uri_detail_list("data:image/png;base64," . ("x" x 8000) . $_) for (1..70);
+$msg->add_uri_detail_list($_) for (($long) x 70, "http://b.com/");
+ok(!$msg->{uri_count_truncated});
+$msg->add_uri_detail_list("http://b.com/" . ('http://u@b.com-:80/' x 9) . ("x" x 7800) . $_) for (1..20);
+ok($msg->{uri_count_truncated});
+
+# over the limit the host and 200 characters after it are used
+$long = "http://" . ("u" x 300) . '@d.com/' . ("http://e.com/" x 100);
+$msg->add_uri_detail_list($long);
+ok($msg->{uri_detail_list}->{$long}->{domains}->{"d.com"});
+ok(!grep { length > 220 } @{$msg->{uri_detail_list}->{$long}->{cleaned}});
+$long = 'http://\\\\' . ("a." x 122) . "e.com/";
+$msg->add_uri_detail_list($long);
+ok($msg->{uri_detail_list}->{$long}->{domains}->{"e.com"});
 
 # uses the util_rb_*tld lines above
 ok(try_domains('WWW.LIVE.com', 'www.live.com'));

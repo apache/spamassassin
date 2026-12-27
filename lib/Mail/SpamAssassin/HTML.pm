@@ -170,7 +170,7 @@ sub html_end {
 
   # <a> start tags record anchor text under $self->{uri}->{HREF} after
   # push_uri() has run, also for an href that push_uri() did not store
-  # because of MAX_URI_COUNT.  Drop such entries.
+  # because of the limits.  Drop such entries.
   if ($self->{uri_count_truncated}) {
     for my $u (keys %{$self->{uri}}) {
       delete $self->{uri}->{$u}
@@ -470,14 +470,22 @@ sub push_uri {
     $target = target_uri($self->{base_href} || "", $uri);
     # skip things like <iframe src="" ...>
     return if $target eq '';
+    # a relative link can be longer with its base
+    if (length $target > MAX_URI_LENGTH) {
+      $self->{uri_truncated} = 1;
+      $target = substr $target, 0, MAX_URI_LENGTH;
+    }
   }
 
-  # bound the number of distinct URIs collected from one HTML part
+  # bound the number and total length of distinct URIs collected from one HTML
+  # part; an inline image is not a link
   # (count what is actually stored: the target, not the raw attribute)
   if (!($self->{uri}->{$target} && exists $self->{uri}->{$target}->{types})) {
     my $host = $target =~ m{^[a-z][a-z0-9+.-]*://(?:[^/?#\@]*\@)?([^/?#:]+)}i
                  ? lc $1 : undef;
-    if (++$self->{uri_count} > MAX_URI_COUNT) {
+    $self->{uri_length} += length $target  if $target !~ /^data:/i;
+    if (++$self->{uri_count} > MAX_URI_COUNT ||
+        ($self->{uri_length} || 0) > MAX_URI_TOTAL_LENGTH) {
       # Over the cap, still take the first link to a host not seen yet (at
       # most MAX_URI_COUNT/4 more): 2000 links to one harmless host must
       # not hide the one that matters.
@@ -622,12 +630,12 @@ sub html_uri {
       if ($uri =~ m@^(?:https?|ftp):/{0,2}@i) {
 	# remove trailing filename, if any; base URIs can have the
 	# form of "http://foo.com/index.html"
-	$uri =~ s@^([a-z]+:/{0,2}[^/]+/.*?)[^/\.]+\.[^/\.]{2,4}$@$1@i;
+	$uri =~ s@^([a-z]+:/{0,2}[^/]+/(?:.*[/.])?)[^/.]+\.[^/.]{2,4}$@$1@i;
 
 	# Make sure it ends in a slash
 	$uri .= "/" unless $uri =~ m@/$@;
         utf8::encode($uri) if $self->{SA_encode_results};
-	$self->{base_href} = $uri;
+	$self->{base_href} = _parse_base($uri);
       }
     }
   }
@@ -1313,23 +1321,32 @@ sub _parse_uri {
   return %u;
 }
 
+# $output is an optional resolved path that comes before $input
 sub _remove_dot_segments {
-  my ($input) = @_;
-  my $output = "";
+  my ($input, $output) = @_;
+  $output = "" if !defined $output;
+  return $output if !$input;
 
-  $input =~ s@^(?:\.\.?/)@/@;
+  $input =~ s@^\.\.?/@/@;
+  # a dot segment at the end leaves a slash
+  $input =~ s@(/\.\.?)$@$1/@;
 
-  while ($input) {
-    if ($input =~ s@^/\.(?:$|/)@/@) {
+  my @segments;
+  foreach my $segment (split(m@(?=/)@, $input)) {
+    if ($segment eq "/..") {
+      if (@segments) {
+	pop @segments;
+      }
+      else {
+	my $slash = rindex($output, "/");
+	$output = $slash < 0 ? "" : substr($output, 0, $slash);
+      }
     }
-    elsif ($input =~ s@^/\.\.(?:$|/)@/@) {
-      $output =~ s@/?[^/]*$@@;
-    }
-    elsif ($input =~ s@(/?[^/]*)@@) {
-      $output .= $1;
+    elsif ($segment ne "/.") {
+      push @segments, $segment;
     }
   }
-  return $output;
+  return $output . join("", @segments);
 }
 
 sub _merge_uri {
@@ -1349,11 +1366,25 @@ sub _merge_uri {
   }
 }
 
+# parse a base URI and resolve its directory once for all relative URIs
+sub _parse_base {
+  my ($uri) = @_;
+
+  my %base = _parse_uri($uri);
+  my $dir = _merge_uri($base{authority}, $base{path}, "");
+  if ($dir ne "") {
+    $base{dir} = _remove_dot_segments($dir);
+    chop $base{dir};		# the last slash
+  }
+  return \%base;
+}
+
+# $base is a URI or the result of _parse_base()
 sub target_uri {
   my ($base, $r) = @_;
 
   my %r = _parse_uri($r);	# parsed relative URI
-  my %base = _parse_uri($base);	# parsed base URI
+  my %base = %{ ref $base ? $base : _parse_base($base) };
   my %t;			# generated temporary URI
 
   if ((not URI_STRICT) and
@@ -1390,8 +1421,9 @@ sub target_uri {
 	  $t{path} = _remove_dot_segments($r{path});
 	}
 	else {
-	  $t{path} = _merge_uri($base{authority}, $base{path}, $r{path});
-	  $t{path} = _remove_dot_segments($t{path});
+	  $t{path} = defined $base{dir} ?
+	    _remove_dot_segments("/" . $r{path}, $base{dir}) :
+	    _remove_dot_segments($r{path});
 	}
 	$t{query} = $r{query};
       }

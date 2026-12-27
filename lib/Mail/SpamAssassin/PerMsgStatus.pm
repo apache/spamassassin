@@ -2942,12 +2942,14 @@ sub add_uri_detail_list {
 
   my (%domains, %hosts, %cleaned);
   my $udl = $self->{uri_detail_list};
+  my $part = $uri;
 
-  # bound the number of distinct URIs per message (text + all HTML parts)
+  # bound the number and total length of URIs per message (text + all HTML parts)
   if (!exists $udl->{$uri}) {
     my $host = $uri =~ m{^[a-z][a-z0-9+.-]*://(?:[^/?#\@]*\@)?([^/?#:]+)}i
                  ? lc $1 : undef;
-    if (++$self->{uri_detail_count} > MAX_URI_COUNT) {
+    if (++$self->{uri_detail_count} > MAX_URI_COUNT ||
+        ($self->{uri_detail_length} || 0) > MAX_URI_TOTAL_LENGTH) {
       # Over the cap, still take the first URI of a host not seen yet (at
       # most MAX_URI_COUNT/4 more), so that the one link that matters cannot
       # be hidden behind MAX_URI_COUNT links to a single harmless host.
@@ -2960,6 +2962,11 @@ sub add_uri_detail_list {
         $self->{msg}->{'uri_count_truncated'} = 1;
         return 0;
       }
+      # The host and the 200 characters after it are enough here.  Many
+      # cleaned forms of long URIs would pass the limit.
+      $part =~ s{^([^:]*:)[/\\]*(?:[^/\\?#]*\@)?}{$1//};
+      $self->{'uri_truncated'} = 1
+        if $part =~ s{^([^:]*://(?:(?!%(?:2f|3[af]|5c|23))[^/\\?#:])*.{200}).+}{$1}is;
     }
     $self->{uri_hosts_seen}{$host} = 1  if defined $host;
   }
@@ -2968,10 +2975,10 @@ sub add_uri_detail_list {
 
   my @uris;
   if ($types->{nocanon}) {
-    push @uris, $uri;
+    push @uris, $part;
   } else {
     my $nesting_cut;
-    @uris = uri_list_canonicalize($self->{conf}->{redirector_patterns}, [$uri],
+    @uris = uri_list_canonicalize($self->{conf}->{redirector_patterns}, [$part],
               $self->{main}->{registryboundaries}, \$nesting_cut);
     if ($nesting_cut) {
       # flags as for MAX_URI_COUNT, the message one for check_msg_parse_flags
@@ -2985,6 +2992,9 @@ sub add_uri_detail_list {
       $self->{'uri_truncated'} = 1;
       $cleanuri = substr($cleanuri, 0, MAX_URI_LENGTH);
     }
+    # the uri rules run on each cleaned form; an inline image is not a link
+    $self->{uri_detail_length} += length($cleanuri)
+      if !exists $udl->{$uri} && $cleanuri !~ /^data:/i;
     dbg("uri: cleaned uri: $cleanuri");
     $cleaned{$cleanuri} = 1;
     my ($domain, $host) = $self->{main}->{registryboundaries}->uri_to_domain($cleanuri);

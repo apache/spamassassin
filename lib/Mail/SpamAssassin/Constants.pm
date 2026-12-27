@@ -46,6 +46,7 @@ BEGIN {
 	MAX_HEADER_LENGTH MAX_RELAY_FIELD_LENGTH
 	ARITH_EXPRESSION_LEXER AI_TIME_UNKNOWN
 	CHARSETS_LIKELY_TO_FP_AS_CAPS MAX_URI_LENGTH MAX_URI_COUNT MAX_URI_NESTING
+	MAX_URI_TOTAL_LENGTH
 	MAX_PDF_TEXT_LENGTH MAX_ZIP_HEADERS
 	MAX_URIDNSBL_NS_RECORDS MAX_URIDNSBL_NS_ADDRESSES
 	MAX_URIDNSBL_HOST_ADDRESSES MAX_URIDNSBL_ANSWER_RECORDS
@@ -394,6 +395,11 @@ use constant MAX_URI_LENGTH => 8192;
 # maximum number of distinct URIs collected per HTML part and per message;
 # every URI is canonicalized and run through all uri rules and plugins
 use constant MAX_URI_COUNT => 2000;
+
+# maximum total length of the distinct URIs collected per HTML part; per message
+# it is the total for the cleaned forms of the URIs, which the uri rules run on;
+# a long <base href> makes a long URI of each short link
+use constant MAX_URI_TOTAL_LENGTH => 512000;
 
 # maximum levels of URIs nested inside a URI (redirectors) that
 # uri_list_canonicalize follows
