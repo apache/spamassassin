@@ -2,7 +2,7 @@
 
 use lib '.'; use lib 't';
 use SATest; sa_t_init("rcvd_parser");
-use Test::More tests => 182;
+use Test::More tests => 183;
 use strict;
 
 # format is:
@@ -577,6 +577,9 @@ my %data = (
   # a field is cut to 255 bytes, the last one "!"
   'from ' . ('a' x 300) . '.example.net ([198.51.100.7]) by mx.example.org with esmtp (Exim 4.98.2) id 1xYEC2-0000000004Y-2uNA for user@example.org; Tue, 1 Dec 2026 10:03:54 +0000' =>
   '[ ip=198.51.100.7 rdns=' . ('a' x 254) . '! helo=' . ('a' x 254) . '! by=mx.example.org ident= envfrom= intl=0 id=1xYEC2-0000000004Y-2uNA auth= msa=0 ]',
+
+  'from attbi.com (h000502e08144.ne.client2.attbi.com[24.128.27.103]) by rwcrmhc53.attbi.com (rwcrmhc53) with SMTP id <20030222193438053008f7tee>; Sat, 22 Feb 2003 19:34:39 +0000' =>
+  '[ ip=24.128.27.103 rdns=h000502e08144.ne.client2.attbi.com helo=attbi.com by=rwcrmhc53.attbi.com ident= envfrom= intl=0 id=20030222193438053008f7tee auth= msa=0 ]',
 
   # brackets in an id
   'from mail.example.net ([198.51.100.7]) by mx.example.org with esmtp (Exim 4.98.2) id 1xYEC2]x[y for user@example.org; Tue, 1 Dec 2026 10:03:54 +0000' =>

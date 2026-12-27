@@ -764,7 +764,7 @@ sub parse_received_line {
     }
 
     # from attbi.com (h000502e08144.ne.client2.attbi.com[24.128.27.103]) by rwcrmhc53.attbi.com (rwcrmhc53) with SMTP id <20030222193438053008f7tee>; Sat, 22 Feb 2003 19:34:39 +0000
-    if (/^(\S+) \((\S+\.\S+)\[(${IP_ADDRESS})\]\) by (\S+) /) {
+    if (/^(\S+) \(((?>\S+?\.)\S+)\[(${IP_ADDRESS})\]\) by (\S+) /) {
       $mta_looked_up_dns = 1;
       $helo = $1; $rdns = $2; $ip = $3; $by = $4;
       goto enough;
