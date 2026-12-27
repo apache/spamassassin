@@ -2204,6 +2204,9 @@ sub _absolute_location {
   $location =~ s|^([^?#]+)|$1 =~ tr{\\}{/}r|e;
   # more than two slashes before the host are the same as two
   $location =~ s{^(https?:|)/{2,}}{$1//}i;
+  # after "http:" or "https:" comes a host if the base has the other scheme
+  my ($scheme) = $base =~ /^(https?:)/i;
+  $location =~ s{^(?!$scheme)(https?:)/*(?=[^/?#])}{$1//}i;
 
   return $location if $location =~ m{^[a-z][a-z0-9+.-]*://}i;
 
