@@ -1248,6 +1248,8 @@ sub check_neuralnetwork_ham {
 
 sub check_neuralnetwork {
   my ($self, $pms, $body, $low, $high) = @_;
+  $low  //= 0.0;
+  $high //= 1.0;
 
   _check_neuralnetwork($self, $pms);
   my $pred = $pms->{neuralnetwork_prediction};

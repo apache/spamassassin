@@ -12,7 +12,7 @@ use constant HAS_SQLITE => eval { require DBD::SQLite; 1 };
 use constant HAS_AI_FANN => eval { require AI::FANN; 1 };
 
 plan skip_all => 'AI::FANN not installed' unless HAS_AI_FANN;
-plan tests => 58;
+plan tests => 60;
 
 sub nn_reinit {
   my $extra = shift || '';
@@ -38,16 +38,18 @@ sub nn_reinit {
 ");
 }
 
-nn_reinit();
+# without arguments, check_neuralnetwork matches any prediction
+nn_reinit("body NN_ANY eval:check_neuralnetwork()
+  score NN_ANY 0.1");
 ok(salearnrun("-L --spam data/spam/001", \&check_examined_token));
 ok(salearnrun("-L --ham  data/nice/001", \&check_examined_token));
 
-%patterns    = ( q{ 1.0 NN_SPAM }, '' );
+%patterns    = ( q{ 1.0 NN_SPAM }, '', q{ 0.1 NN_ANY }, '' );
 %anti_patterns = ( q{ -1.0 NN_HAM }, '' );
 sarun("-L -t < data/spam/001", \&patterns_run_cb);
 ok_all_patterns();
 
-%patterns    = ( q{ -1.0 NN_HAM }, '' );
+%patterns    = ( q{ -1.0 NN_HAM }, '', q{ 0.1 NN_ANY }, '' );
 %anti_patterns = ( q{ 1.0 NN_SPAM }, '' );
 sarun("-L -t < data/nice/001", \&patterns_run_cb);
 ok_all_patterns();
