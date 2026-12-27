@@ -123,6 +123,10 @@ Every byte of the username other than C<a-z>, C<0-9> and C<< ._@~:,=+- >> is
 written as C<%XX> (uppercase hex), so each username maps to a single file name
 inside this directory.
 
+Without C<neuralnetwork_dsn>, the ids of the learned messages are kept here too,
+in C<seen-username.data>. If you remove the vocabulary file to start over,
+remove this file as well, otherwise the same messages are not learned again.
+
 =item neuralnetwork_min_text_len n (default: 256)
 
 Minimum number of characters of visible text required to run prediction or learning on a message.
@@ -953,11 +957,6 @@ sub forget_message {
     dbg("Message $msgid found in neural_seen (flag=$flag), forgetting");
     $self->{forgetting} = 1;
 
-    unless ($self->{main}->{conf}->{neuralnetwork_dsn} =~ /^dbi:/i) {
-      dbg("It's not possible to forget a message if neuralnetwork_dsn has not been configured");
-      return;
-    }
-
     # the tokens of URIs, HTML and other parts need the metadata and the
     # handlers, as in learning
     my $pms = Mail::SpamAssassin::PerMsgStatus->new($self->{main}, $msg);
@@ -966,6 +965,11 @@ sub forget_message {
     # Decrement vocabulary counts for tokens in this message
     my $tokens_ref = $self->_extract_features_from_message($pms, $conf, $msg);
     $pms->finish();
+
+    if (!defined $conf->{neuralnetwork_dsn}) {
+      $self->{forgetting} = undef;
+      return $self->_forget_from_file($conf, $msgid, $flag, $tokens_ref);
+    }
 
     my $deleted_count = 0;
     # the vocabulary counts do not have the tokens of a buffered message yet
@@ -2016,10 +2020,13 @@ sub _save_msgid_to_neural_seen {
   my ($self, $msgid, $isspam) = @_;
   return unless defined $msgid && length($msgid) > 0;
 
-  # XXX Save to file-based neural_seen if no SQL configured
-  if (!defined $self->{main}->{conf}->{neuralnetwork_dsn} || !$self->{dbh}) {
+  if (!defined $self->{main}->{conf}->{neuralnetwork_dsn}) {
+    my $seen = $self->_load_seen_file() or return;
+    $seen->{$msgid} = $isspam ? 'S' : 'H';
+    $self->_save_seen_file($seen);
     return;
   }
+  return unless $self->{dbh};
 
   eval {
     # Flag: 'S' for spam, 'H' for ham
@@ -2067,10 +2074,11 @@ sub _is_msgid_in_neural_seen {
   my ($self, $msgid) = @_;
   return unless defined $msgid && length($msgid) > 0;
 
-  # XXX Save to file-based neural_seen if no SQL configured
-  if (!defined $self->{main}->{conf}->{neuralnetwork_dsn} || !$self->{dbh}) {
-    return;
+  if (!defined $self->{main}->{conf}->{neuralnetwork_dsn}) {
+    my $seen = $self->_load_seen_file();
+    return $seen ? $seen->{$msgid} : undef;
   }
+  return unless $self->{dbh};
 
   my $type;
   eval {
@@ -2091,6 +2099,102 @@ sub _is_msgid_in_neural_seen {
     }
   };
   return $type;
+}
+
+# Returns the path of a per-user file in neuralnetwork_data_dir
+sub _data_file {
+  my ($self, $prefix) = @_;
+  my $dir = $self->{main}->{conf}->{neuralnetwork_data_dir};
+  return unless defined $dir && -d $dir;
+  return untaint_file_path(File::Spec->catfile($dir, $prefix . '-' . $self->_user_file_part() . '.data'));
+}
+
+# Without SQL, the ids of the learned messages are kept in a per-user file.
+# Returns the msgid => flag hash, or undef if it cannot be read, so that an
+# unreadable file is never overwritten with an empty one.
+sub _load_seen_file {
+  my ($self) = @_;
+  my $path = $self->_data_file('seen') or return;
+  return {} unless -f $path;
+  my $seen = eval { retrieve($path) };
+  return $seen if ref($seen) eq 'HASH';
+  info("Cannot read $path: " . ($@ || 'invalid data'));
+  return;
+}
+
+sub _save_seen_file {
+  my ($self, $seen) = @_;
+  my $path = $self->_data_file('seen') or return 0;
+  return 1 if eval { store($seen, $path) };
+  info("Cannot write $path: " . ($@ || $!));
+  return 0;
+}
+
+# Removes a learned message from the file-backed vocabulary and training
+# buffer.  Returns true on success.
+sub _forget_from_file {
+  my ($self, $conf, $msgid, $flag, $tokens_ref) = @_;
+  my $nn_data_dir = $conf->{neuralnetwork_data_dir};
+  my $vocab_path = $self->_data_file('vocabulary') or return 0;
+  my $model_path = untaint_file_path($self->_model_path($nn_data_dir));
+
+  my $locker = $self->{main}->{locker};
+  unless ($locker->safe_lock($model_path, $conf->{neuralnetwork_lock_timeout})) {
+    info("Cannot acquire lock on '$model_path', message $msgid not forgotten");
+    return 0;
+  }
+
+  my $ok = eval {
+    my $seen = $self->_load_seen_file() or die "cannot read the seen file\n";
+    # without a vocabulary there is nothing to subtract
+    my $vocab = -f $vocab_path ? retrieve($vocab_path) : {};
+    die "invalid vocabulary\n" unless ref($vocab) eq 'HASH';
+    my $class = $flag eq 'S' ? 'spam' : 'ham';
+
+    # keep the terms used by the trained model, even if no message has them
+    my %in_model = map { $_ => 1 } @{ $self->_load_model_vocab($nn_data_dir) || [] };
+    my $terms = $vocab->{terms} ||= {};
+    my %count;
+    $count{$_}++ for @$tokens_ref;
+    for my $t (keys %count) {
+      my $e = $terms->{$t} or next;
+      my %dec = (total => $count{$t}, docs => 1, $class => 1);
+      for my $k (keys %dec) {
+        my $v = ($e->{$k} || 0) - $dec{$k};
+        $e->{$k} = $v > 0 ? $v : 0;
+      }
+      delete $terms->{$t} unless $in_model{$t} || grep { $_ } values %$e;
+    }
+    for my $k ('_doc_count', "_${class}_count") {
+      $vocab->{$k}-- if ($vocab->{$k} || 0) > 0;
+    }
+
+    # URIs are not compared, see _delete_from_training_buffer
+    my $key = sub { join("\0", sort grep { !/^[UD]\*/ } @{ $_[0] || [] }) };
+    my $slots = ($vocab->{_tbuf} || {})->{$class} || [];
+    my $wanted = $key->($tokens_ref);
+    for my $i (reverse 0 .. $#$slots) {
+      next unless $key->($slots->[$i]{tokens}) eq $wanted;
+      splice(@$slots, $i, 1);
+      last;
+    }
+
+    # rebuild the model at the next learn
+    $vocab->{_learns_since_retrain} = $conf->{neuralnetwork_retrain_interval}
+      if $conf->{neuralnetwork_retrain_interval} > 0;
+
+    store($vocab, $vocab_path) or die "cannot write the vocabulary: $!\n";
+    delete $seen->{$msgid};
+    $self->_save_seen_file($seen) or die "cannot write the seen file\n";
+    1;
+  };
+  info("Cannot forget message $msgid: " . ($@ || 'unknown')) unless $ok;
+  $locker->safe_unlock($model_path);
+
+  delete $self->{_file_vocab_cache};
+  delete $self->{_file_vocab_cache_time};
+  delete $self->{_last_train_vocab};
+  return $ok ? 1 : 0;
 }
 
 sub _save_vocabulary_to_sql {

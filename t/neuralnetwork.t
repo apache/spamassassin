@@ -12,7 +12,7 @@ use constant HAS_SQLITE => eval { require DBD::SQLite; 1 };
 use constant HAS_AI_FANN => eval { require AI::FANN; 1 };
 
 plan skip_all => 'AI::FANN not installed' unless HAS_AI_FANN;
-plan tests => 41;
+plan tests => 50;
 
 sub nn_reinit {
   my $extra = shift || '';
@@ -258,6 +258,49 @@ SKIP: {
   ok($spam_count->() > 0, 'SQLite backend: the tokens of URIs are learned');
   salearnrun("-L --forget data/spam/001", undef);
   is($spam_count->(), 0, 'SQLite backend: the tokens of URIs are forgotten');
+}
+
+# Without SQL, learned messages are tracked and can be forgotten or corrected
+
+nn_reinit();
+
+{
+  my $username = lc((getpwuid($<))[0] || 'nobody');
+  my $load = sub { retrieve(File::Spec->catfile($userstate, 'NN', "$_[0]-$username.data")) };
+  my $counts = sub {
+    my $v = $load->('vocabulary');
+    return join(' ', map { $_ || 0 } $v->{_doc_count}, $v->{_spam_count}, $v->{_ham_count},
+      scalar @{ $v->{_tbuf}{spam} }, scalar @{ $v->{_tbuf}{ham} });
+  };
+  # terms still used by the model stay with zero counts
+  my $terms = sub {
+    my $t = $load->('vocabulary')->{terms};
+    return { map { my $e = $t->{$_}; $_ => join(" ", map { $_ || 0 } @$e{qw(total docs spam ham)}) }
+             grep { $t->{$_}{total} } keys %$t };
+  };
+
+  salearnrun("-L --spam data/spam/001", undef);
+  salearnrun("-L --ham  data/nice/001", undef);
+  my $before = $terms->();
+  is($counts->(), '2 1 1 1 1', 'file backend: two messages learned');
+  salearnrun("-L --spam data/spam/001", undef);
+  is($counts->(), '2 1 1 1 1', 'file backend: a message is not learned twice');
+
+  salearnrun("-L --spam data/spam/002", undef);
+  is($counts->(), '3 2 1 2 1', 'file backend: another message learned');
+  salearnrun("-L --forget data/spam/002", undef);
+  is($counts->(), '2 1 1 1 1', 'file backend: message forgotten');
+  is_deeply($terms->(), $before, 'file backend: forget restores the term counts');
+  is($load->('vocabulary')->{_learns_since_retrain}, 100,
+     'file backend: the next learn rebuilds the model');
+
+  salearnrun("-L --ham data/spam/001", undef);
+  is($counts->(), '2 0 2 0 2', 'file backend: a correction moves the message to ham');
+  is(join('', sort values %{ $load->('seen') }), 'HH', 'file backend: and its record too');
+
+  unlink(File::Spec->catfile($userstate, 'NN', "vocabulary-$username.data"));
+  salearnrun("-L --forget data/spam/001", undef);
+  is(scalar(keys %{ $load->('seen') }), 1, 'file backend: forget works without a vocabulary');
 }
 
 # Verify NeuralNetwork training/classification works fully independent of
