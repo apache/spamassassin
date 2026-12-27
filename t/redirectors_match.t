@@ -184,9 +184,9 @@ my @locations = (
 # +3 walk-redirects embedded-fallback checks
 # +2 plain-200 record+embedded checks, +2 redir_url_500 real-vs-synthesized checks
 # +2 real-301 follow checks, +2 meta-refresh 200 follow + no-record checks,
-# +1 check for two Location headers
+# +1 check for two Location headers, +2 relative redirect checks
 plan tests => scalar(@cases) + scalar(@embedded) + 3 + 6 + 4 + 2 + 3 + 13 + 2 + 3 + 2 + 2 + 2 + 2
-  + scalar(@locations) + 1;
+  + scalar(@locations) + 1 + 2;
 
 for my $c (@cases) {
   my ($uri, $expect_method, $desc) = @$c;
@@ -381,6 +381,15 @@ for my $c (@embedded) {
                 location => [ 'https://dest.example/1', 'https://dest.example/2' ]);
   is_deeply([ keys %{$pms->{uri_detail_list}} ], [ 'https://dest.example/1' ],
      'the first of two Location headers is followed');
+
+  # A relative target is followed as a URL on the redirector's host.
+  $pms = $run->(code => 301, content => '', location => 'final');
+  is_deeply([ keys %{$pms->{uri_detail_list}} ], [ 'https://www.google.com/final' ],
+     'a relative Location is followed');
+  $pms = $run->(code => 200,
+                content => '<meta http-equiv="refresh" content="0; url=final">');
+  is_deeply([ keys %{$pms->{uri_detail_list}} ], [ 'https://www.google.com/final' ],
+     'a relative URL in a meta refresh is followed');
 
   # A 200 interstitial WITH a meta-refresh is followed to the refresh target.
   # Its code is NOT recorded: the cache stores the destination URL, so a cached
