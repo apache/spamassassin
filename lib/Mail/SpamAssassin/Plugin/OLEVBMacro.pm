@@ -109,7 +109,7 @@ my $encrypted_marker = "\x45\x00\x6e\x00\x63\x00\x72\x00\x79\x00\x70\x00\x74\x00
 # Excel .xls marker present only on unencrypted files
 my $workbook_marker = "\x57\x00\x6f\x00\x72\x00\x6b\x00\x62\x00\x6f\x00\x6f\x00\x6b\x00";
 # .exe file downloaded from external website
-my $exe_marker1 = "\x00(https?://[-a-z0-9+&@#/%?=~_|!:,.;]{5,1000}[-a-z0-9+&@#/%=~_|]{5,1000}\.(?:exe|cmd|bat))[\x06|\x00]";
+my $exe_marker1 = "\x00(https?://[-a-z0-9+&@#/%?=~_|!:,.;]{5,1995}[-a-z0-9+&@#/%=~_|]{5}\.(?:exe|cmd|bat))[\x06|\x00]";
 my $exe_marker2 = "URLDownloadToFileA";
 
 # CVE-2021-40444 marker
