@@ -310,6 +310,11 @@ my @tests = (
         visibility         => 'visible',
         font_invalid_color => 0,
     },
+    {
+        html               => '<div style="left: -9999px"><span style="position: absolute; left: 0">X</span></div>',
+        visibility         => 'visible',
+        font_invalid_color => 0,
+    },
 );
 
 plan tests => scalar @tests * 2;

@@ -812,10 +812,15 @@ sub text_style {
           }
 	  elsif (/^\s*(display|visibility|position|left|top|transform)\s*:\s*(\S.*?)\s*$/i) {
 	    # only the properties that are read: each open tag inherits them
-	    $new{'style_'.lc($1)} = lc($2);
+	    my ($prop, $value) = (lc($1), lc($2));
 	    # tested here, once, as html_font_invisible() runs for every text chunk
-	    $new{transform_hidden} = css_transform_hidden($new{style_transform})
-	      if lc($1) eq 'transform';
+	    if ($prop eq 'transform') {
+	      $new{transform_hidden} = css_transform_hidden($value);
+	    } elsif ($prop eq 'left' || $prop eq 'top') {
+	      $new{$prop.'_hidden'} = css_offset_hidden($value);
+	    } else {
+	      $new{"style_$prop"} = $value;
+	    }
 	  }
 	}
 	# for a currentColor background, copy the new text color: blend() changes the object
@@ -997,6 +1002,14 @@ sub css_transform_hidden {
   return 0;
 }
 
+# Returns true if a CSS left or top value puts an element far off-screen.
+sub css_offset_hidden {
+  my ($offset) = @_;
+
+  return $offset =~ /^\s*(-\d+(?:\.\d+)?)\s*+(?:px|pt|em|rem|ex|%)?\s*$/i
+    && $1 <= -1000;
+}
+
 sub html_font_invisible {
   my ($self, $text) = @_;
 
@@ -1013,12 +1026,12 @@ sub html_font_invisible {
   }
 
   # <span style="display: none">
-  if ($display && lc $display eq 'none') {
+  if ($display && $display eq 'none') {
     return 1;
   }
 
   # <span style="visibility: hidden">
-  if ($visibility && lc $visibility eq 'hidden') {
+  if ($visibility && $visibility eq 'hidden') {
     return 1;
   }
 
@@ -1030,14 +1043,10 @@ sub html_font_invisible {
   # <div style="position: absolute; left: -9999px"> — element positioned far off-screen
   # Only left/top are reliable: negative bottom pushes down (scrollable),
   # negative right pushes past the right edge (may be visible on wide viewports)
-  if ($position && $position =~ /^(?:absolute|fixed)\b/i) {
-    for my $prop (qw( style_left style_top )) {
-      my $val = $self->{text_style}[-1]->{$prop};
-      next unless defined $val;
-      if ($val =~ /^\s*(-\d+(?:\.\d+)?)\s*+(?:px|pt|em|rem|ex|%)?\s*$/i) {
-        return 1 if $1 <= -1000;
-      }
-    }
+  if ($position && $position =~ /^(?:absolute|fixed)\b/i
+      && ($self->{text_style}[-1]->{left_hidden}
+          || $self->{text_style}[-1]->{top_hidden})) {
+    return 1;
   }
 
   # low-contrast text
