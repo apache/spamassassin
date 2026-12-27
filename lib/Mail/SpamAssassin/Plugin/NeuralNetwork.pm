@@ -143,9 +143,10 @@ Maximum token length considered when building the vocabulary and feature vectors
 
 Maximum number of vocabulary terms to retain; the terms that best separate spam
 from ham (by chi-squared score) are kept when exceeded.
-Because the trained network is (by default) fully connected, its on-disk model size grows
-roughly as C<vocab_cap^1.5>, so raising this value has a superlinear effect on C<.model> file
-size. Values above 50000 are rejected.
+The trained network has only about 30% of the possible connections, but its hidden
+layers grow with the vocabulary, so the size of the C<.model> file still grows
+roughly as C<vocab_cap^1.5>: about 3 MB for 10000 terms and 23 MB for 40000.
+Values above 50000 are rejected.
 
 =item neuralnetwork_cache_ttl n (default: 300)
 
@@ -209,6 +210,13 @@ Number of successful learn_message calls between forced full retrains of the
 neural network from the persisted vocabulary. After each retrain the
 incrementally-trained network is replaced with the freshly rebuilt one.
 Set to 0 to disable periodic retraining and keep online learning only.
+
+With C<neuralnetwork_dsn>, learned messages are kept in the training buffer and
+their terms are added to the vocabulary only when the network is retrained. If
+this is set to 0, that happens only when the buffer holds
+C<neuralnetwork_vocab_cap> different terms, or 20 times as many term entries in
+total, so new terms may take a long time to be used. A value greater than 0 is
+recommended with SQL.
 
 =item neuralnetwork_stopwords words (default: "the and for with that this from there their have be not but you your")
 
