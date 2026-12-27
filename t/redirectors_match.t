@@ -155,13 +155,34 @@ my @embedded = (
     'bare hyphenated label (redirect=) is NOT an embedded uri' ],
 );
 
+# [ Location, absolute URL or undef ], for a request to $loc_base
+my $loc_base = 'https://redir.example/b/c?x=1';
+my @locations = (
+  [ 'http://dest.example/a/../g', 'http://dest.example/a/../g' ],
+  [ '/g',                         'https://redir.example/g' ],
+  [ 'g',                          'https://redir.example/b/g' ],
+  [ './g?y=2',                    'https://redir.example/b/g?y=2' ],
+  [ '../../../g',                 'https://redir.example/g' ],
+  [ '?y=2',                       'https://redir.example/b/c?y=2' ],
+  [ 'g?u=http://dest.example/',   'https://redir.example/b/g?u=http://dest.example/' ],
+  [ '//dest.example/g',           'https://dest.example/g' ],
+  [ '///dest.example/g',          'https://dest.example/g' ],
+  [ '/\\dest.example/g?h=\\',     'https://dest.example/g?h=\\' ],
+  [ 'http:\\\\dest.example\\g',    'http://dest.example/g' ],
+  [ " /\t/dest.example/g ",       'https://dest.example/g' ],
+  [ 'mailto:g@dest.example',      undef ],
+  [ 'JavaScript:g()',             undef ],
+);
+
 # +3 wrapper-param checks, +6 clear_url_redirector checks, +4 restore checks,
 # +2 is_admin checks, +3 user preferences checks,
 # +13 url_redirector_selenium_resource checks, +2 custom user agent checks
 # +3 walk-redirects embedded-fallback checks
 # +2 plain-200 record+embedded checks, +2 redir_url_500 real-vs-synthesized checks
-# +2 real-301 follow checks, +2 meta-refresh 200 follow + no-record checks
-plan tests => scalar(@cases) + scalar(@embedded) + 3 + 6 + 4 + 2 + 3 + 13 + 2 + 3 + 2 + 2 + 2 + 2;
+# +2 real-301 follow checks, +2 meta-refresh 200 follow + no-record checks,
+# +1 check for two Location headers
+plan tests => scalar(@cases) + scalar(@embedded) + 3 + 6 + 4 + 2 + 3 + 13 + 2 + 3 + 2 + 2 + 2 + 2
+  + scalar(@locations) + 1;
 
 for my $c (@cases) {
   my ($uri, $expect_method, $desc) = @$c;
@@ -173,6 +194,12 @@ for my $c (@cases) {
   } else {
     ok(!$r, $desc);
   }
+}
+
+for my $c (@locations) {
+  my ($location, $expect) = @$c;
+  is(Mail::SpamAssassin::Plugin::Redirectors::_absolute_location($location, $loc_base),
+     $expect, "Location: $location");
 }
 
 for my $c (@embedded) {
@@ -281,11 +308,9 @@ for my $c (@embedded) {
   *Redir_Test_Response::code        = sub { $_[0]->{code} };
   *Redir_Test_Response::content     = sub { $_[0]->{content} };
   *Redir_Test_Response::status_line = sub { $_[0]->{code} . ' X' };
-  *Redir_Test_Response::header      = sub { $_[0]->{client_warning} };
-  # headers->{location} is a hash deref in the plugin (tested with exists), so
-  # return a hashref that carries the location key only when one is set.
-  *Redir_Test_Response::headers     = sub {
-    defined $_[0]->{location} ? +{ location => $_[0]->{location} } : +{};
+  *Redir_Test_Response::header      = sub {
+    return $_[0]->{client_warning} if $_[1] ne 'Location';
+    return ref $_[0]->{location} ? @{$_[0]->{location}} : $_[0]->{location};
   };
   *Redir_Test_UA::agent             = sub { };
 
@@ -347,6 +372,11 @@ for my $c (@embedded) {
      'a real server 301 is followed (redir_url_valid set)');
   ok($pms->{uri_detail_list}{'https://dest.example/final'}{types}{redirect},
      'a real server 301 adds its Location target with the redirect type');
+
+  $pms = $run->(code => 301, content => '',
+                location => [ 'https://dest.example/1', 'https://dest.example/2' ]);
+  is_deeply([ keys %{$pms->{uri_detail_list}} ], [ 'https://dest.example/1' ],
+     'the first of two Location headers is followed');
 
   # A 200 interstitial WITH a meta-refresh is followed to the refresh target.
   # Its code is NOT recorded: the cache stores the destination URL, so a cached

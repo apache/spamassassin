@@ -138,7 +138,8 @@ use Mail::SpamAssassin::Plugin;
 use NetAddr::IP 4.000;
 use Mail::SpamAssassin::Util qw(compile_regexp);
 use Mail::SpamAssassin::URI;
-use Mail::SpamAssassin::Constants qw(:ip);
+use Mail::SpamAssassin::HTML;
+use Mail::SpamAssassin::Constants qw(:ip :sa);
 use Mail::SpamAssassin::Timeout;
 use Time::HiRes ();
 use Scalar::Util qw(refaddr);
@@ -2190,6 +2191,27 @@ sub _selenium_navigate {
   return ($rcode, $newurl);
 }
 
+# Resolve a Location relative to $base, the URL that was requested, the way a
+# browser does. Returns undef if the result is not a URL with a host.
+sub _absolute_location {
+  my ($location, $base) = @_;
+
+  $location = substr($location, 0, MAX_URI_LENGTH);
+  $location =~ tr/\t\r\n//d;
+  $location =~ s/^[\x00-\x20]+//;
+  $location =~ s/[\x00-\x20]+\z//;
+  # a backslash before the query is a slash
+  $location =~ s|^([^?#]+)|$1 =~ tr{\\}{/}r|e;
+  # more than two slashes before the host are the same as two
+  $location =~ s{^(https?:|)/{2,}}{$1//}i;
+
+  return $location if $location =~ m{^[a-z][a-z0-9+.-]*://}i;
+
+  $location = Mail::SpamAssassin::HTML::target_uri($base, $location);
+  return unless $location =~ m{^https?://[^/?#]}i;
+  return $location;
+}
+
 # Perform an HTTP request for $uri (a Mail::SpamAssassin::URI) using $method
 # (LWP) or Selenium.
 # Returns the absolute, normalized Location URL on a usable redirect,
@@ -2299,7 +2321,8 @@ sub _do_http {
         }
       }
       else {
-        $location = $response->headers->{location};
+        # the first one, if there are several
+        $location = ($response->header('Location'))[0];
       }
     }
   }
@@ -2317,20 +2340,14 @@ sub _do_http {
   $self->cache_add($redir_url, $location);
 
   # Resolve relative Location header to absolute.
-  if ($location !~ m{^[a-z]+://}i) {
-    if($location =~ /^(ftp|mailto|tel):/) {
-      dbg("Unsupported protocol scheme \"$1:\"");
-      return;
-    }
-    my $orig_location = $location;
-    my $base = $redir_url;
-    if (index($location, '/') == 0) {
-      $base =~ s{^([a-z]+://.*?)[/?#].*}{$1};
-    } else {
-      $base =~ s{^([a-z]+://.*/)}{$1};
-    }
-    $location = "$base$location";
-    dbg("looks like a redirection to a relative URI: $redir_url => $location ($orig_location)");
+  my $orig_location = $location;
+  $location = _absolute_location($location, $redir_url);
+  if (!defined $location) {
+    dbg("Unsupported URL in the redirection from $redir_url: $orig_location");
+    return;
+  }
+  if ($location ne $orig_location) {
+    dbg("resolved the redirection from $redir_url: $orig_location => $location");
   }
 
   # Normalize: drop duplicated parameters.
