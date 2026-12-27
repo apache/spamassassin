@@ -870,8 +870,7 @@ sub parse_css_background {
   my @tokens;
   my @stack;
   my ($state,$token) = (0,'');
-  for (my $i=0;$i < length($background);$i++) {
-    my $ch = substr($background, $i, 1);
+  for my $ch (split(//, $background)) {
     if ($state == 0) {
       if ($ch eq ' ') {
         push @tokens, $token if $token ne '';
