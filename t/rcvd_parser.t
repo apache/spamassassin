@@ -2,7 +2,7 @@
 
 use lib '.'; use lib 't';
 use SATest; sa_t_init("rcvd_parser");
-use Test::More tests => 183;
+use Test::More tests => 186;
 use strict;
 
 # format is:
@@ -580,6 +580,15 @@ my %data = (
 
   'from attbi.com (h000502e08144.ne.client2.attbi.com[24.128.27.103]) by rwcrmhc53.attbi.com (rwcrmhc53) with SMTP id <20030222193438053008f7tee>; Sat, 22 Feb 2003 19:34:39 +0000' =>
   '[ ip=24.128.27.103 rdns=h000502e08144.ne.client2.attbi.com helo=attbi.com by=rwcrmhc53.attbi.com ident= envfrom= intl=0 id=20030222193438053008f7tee auth= msa=0 ]',
+
+  'from unknown (HELO client.example.net) ("a by b"@198.51.100.7) by mx.example.org with SMTP; 6 Dec 2026 03:05:34 -0000' =>
+  '[ ip=198.51.100.7 rdns= helo=client.example.net by=mx.example.org ident="a!by!b" envfrom= intl=0 id= auth= msa=0 ]',
+
+  'from mail.example.net (mail.example.net [198.51.100.7]) (using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits) key-exchange x25519 server-signature RSA-PSS (2048 bits) server-digest SHA256 client-signature RSA-PSS (2048 bits) client-digest SHA256) (Client CN "a (Client CN "b") with local for c", Issuer "a" (not verified)) by mx.example.org (Postfix) with ESMTPS id C34AA15A2916 for <user@example.org>; Sat, 05 Dec 2026 10:20:30 +0000' =>
+  '[ ip=198.51.100.7 rdns=mail.example.net helo=mail.example.net by=mx.example.org ident= envfrom= intl=0 id=C34AA15A2916 auth= msa=0 ]',
+
+  'from casper.ghostscript.com (raph@casper [127.0.0.1]) h148aux8016336verify=FAIL); Tue, 4 Feb 2003 00:36:56 -0800' =>
+  '',
 
   # brackets in an id
   'from mail.example.net ([198.51.100.7]) by mx.example.org with esmtp (Exim 4.98.2) id 1xYEC2]x[y for user@example.org; Tue, 1 Dec 2026 10:03:54 +0000' =>

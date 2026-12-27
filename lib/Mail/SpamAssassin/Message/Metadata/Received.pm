@@ -334,8 +334,9 @@ sub parse_received_line {
   1 while s/\s?;$//;
 
   # a certificate name may be an attacker's text: drop the comment Postfix
-  # writes it in, which has balanced parentheses and no backslash
-  s/ \(Client CN "(?:[^()]++|(\((?:[^()]++|(?1))*+\)))*+\)(?= by | \(Authenticated sender: )//;
+  # writes it in, which has balanced parentheses and no backslash. Only the
+  # first one can be Postfix's.
+  s/^(?>(.*?) \(Client CN ")(?:[^()]++|(\((?:[^()]++|(?2))*+\)))*+\)(?= by | \(Authenticated sender: )/$1/;
 
   # an envelope address may be an attacker's text: make each one a single
   # token that the patterns below can't take for the server's own words.
@@ -346,12 +347,13 @@ sub parse_received_line {
   # angle brackets is the server's own only as a whole word with a space
   # after it. The first word after "from" is the client's name. Such an
   # address doesn't start with a bracket. After a bracket inside it the
-  # token runs to the end of the field.
+  # token runs to the end of the field. An escaped quote doesn't start a
+  # quoted string.
   my $uncertain = 0;
   s{(?|(<)((?:[^<>"\\()]|"[^"\\<>()\[\];]*")*)((?:["\\()].*)?)
       |(?<![^\s(])(?<!^(?i:from)\ )((?i:for|envelope-(?:from|sender)|return-path:?)\ )(?=[^\s<\[\]])
         ((?:[^\s<>"\\()\[\];,]|"[^"\\<>()\[\];]*")*)((?:["\\(\[\]].*)?)
-      |()("(?:[^"\\]|\\.)*")(?=[.@])())}{
+      |((?<!\\)(?:\\\\)*+)("(?:[^"\\]|\\.)*")(?=[.@])())}{
     my ($pre, $addr) = ($1, $2.$3);
     $uncertain = 1 if length $3;
     $addr =~ tr/\x00-\x20()<>[];,:\\\x7f/!/;
@@ -1225,10 +1227,10 @@ sub parse_received_line {
     if (/^127\.0\.0\.1 \(AVG SMTP \S+ \[\S+\]\)/) { return 0; }
 
     # from qmail-scanner-general-admin@lists.sourceforge.net by alpha by uid 7791 with qmail-scanner-1.14 (spamassassin: 2.41. Clear:SA:0(-4.1/5.0):. Processed in 0.209512 secs)
-    if (/^\S+\@\S+ by \S+ by uid \S+ /) { return 0; }
+    if (/^\S[^\s\@]*\@\S++ by \S+ by uid \S+ /) { return 0; }
 
     # Received: from DSmith1204@aol.com by imo-m09.mx.aol.com (mail_out_v34.13.) id 7.53.208064a0 (4394); Sat, 11 Jan 2003 23:24:31 -0500 (EST)
-    if (/^\S+\@\S+ by \S+ /) { return 0; }
+    if (/^\S[^\s\@]*\@\S++ by \S+ /) { return 0; }
 
     # Received: from Unknown/Local ([?.?.?.?]) by mailcity.com; Fri, 17 Jan 2003 15:23:29 -0000
     if (/^Unknown\/Local \(/) { return 0; }
@@ -1244,7 +1246,7 @@ sub parse_received_line {
     if (/^\S+ \((?:\S+\@)?${LOCALHOST}\) /) { return 0; }
 
     # Received: from casper.ghostscript.com (raph@casper [127.0.0.1]) h148aux8016336verify=FAIL); Tue, 4 Feb 2003 00:36:56 -0800
-    if (/^\S+ \(\S+\@\S+ \[${LOCALHOST}\]\) /) { return 0; }
+    if (/^\S+ \(\S[^\s\@]*\@\S++ \[${LOCALHOST}\]\) /) { return 0; }
 
     # Received: from (AUTH: e40a9cea) by vqx.net with esmtp (courier-0.40) for <asrg@ietf.org>; Mon, 03 Mar 2003 14:49:28 +0000
     if (/^\(AUTH: \S+\) by \S+ with /) { return 0; }
