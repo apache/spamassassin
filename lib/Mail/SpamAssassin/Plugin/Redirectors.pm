@@ -1753,7 +1753,7 @@ sub _embedded_uri_candidate {
   # a redirect target.
   return unless $value =~ m{^https?:}i
              || $value =~ m{^//[^/?#\s]+\.[^/?#\s]+}
-             || $value =~ m{^[^/?#\s]+\.[^/?#\s]+/};
+             || $value =~ m{^[^/?#\s][^/?#\s.]*\.[^/?#\s]++/};
 
   # Strip any scheme-relative leading slashes, then supply a scheme unless the
   # value already carries one.  Test for the scheme's colon, not a bare "http"
