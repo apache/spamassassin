@@ -109,8 +109,7 @@ my $encrypted_marker = "\x45\x00\x6e\x00\x63\x00\x72\x00\x79\x00\x70\x00\x74\x00
 # Excel .xls marker present only on unencrypted files
 my $workbook_marker = "\x57\x00\x6f\x00\x72\x00\x6b\x00\x62\x00\x6f\x00\x6f\x00\x6b\x00";
 # .exe file downloaded from external website
-my $exe_marker1 = "\x00(https?://[-a-z0-9+&@#/%?=~_|!:,.;]{5,1995}[-a-z0-9+&@#/%=~_|]{5}\.(?:exe|cmd|bat))[\x06|\x00]";
-my $exe_marker2 = "URLDownloadToFileA";
+my $exe_marker1 = "\x00(https?://[-a-z0-9+&@#/%?=~_|!:,.;]{5,1995}[-a-z0-9+&@#/%=~_|]{5}\\.(?:exe|cmd|bat))[\x06|\x00]";
 
 # CVE-2021-40444 marker
 my $mhtml_marker1 = "^MHTML:&#x48;&#x54;&#x50;&#x3a;&#x5c;&#x5c;&#x31;&";
@@ -354,14 +353,14 @@ download files from the Office document.
 
   push(@cmds, {
     setting => 'olemacro_download_marker',
-    default => qr/(?:cmd(?:\.exe)? \/c ms\^h\^ta ht\^tps?:\/\^\/)/,
+    default => qr/(?:cmd(?:\.exe)? \/c ms\^h\^ta ht\^tps?:\/\^\/)/i,
     type => $Mail::SpamAssassin::Conf::CONF_TYPE_STRING,
     code => sub {
       my ($self, $key, $value, $line) = @_;
       unless (defined $value && $value !~ /^$/) {
         return $Mail::SpamAssassin::Conf::MISSING_REQUIRED_VALUE;
       }
-      my ($rec, $err) = compile_regexp($value, 0);
+      my ($rec, $err) = compile_regexp("(?i)$value", 0);
       if (!$rec) {
         dbg("config: invalid olemacro_download_marker '$value': $err");
         return $Mail::SpamAssassin::Conf::INVALID_VALUE;
@@ -620,7 +619,7 @@ sub _check_download_marker {
 
   return 0 unless $pms->{conf}->{eval_to_rule}->{check_olemacro_download_exe};
 
-  if ((index($data, $exe_marker2) && $data =~ /$exe_marker1/i)
+  if ($data =~ /$exe_marker1/i
        || $data =~ /($pms->{conf}->{olemacro_download_marker})/i) {
     my $uri = defined $1 ? $1 : $2;
     dbg("Found URI that triggers a download in \"$name\": $uri");
