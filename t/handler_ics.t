@@ -14,10 +14,12 @@ use Test::More;
 # URL/LOCATION, two ATTENDEE properties, and a DTSTART with non-zero seconds.  We
 # confirm:
 #   * icstext rules match the event text (and only the ICS, not the plain body);
+#   * a changed occurrence of the event, which has the same UID, is read too;
 #   * a plain body rule matches the event text too -- the handler renders it into
 #     the body via set_rendered (SA otherwise skips text/calendar for bug 4843);
-#   * check_ics_attendee_count() sees exactly two attendees -- the duplicate copy
-#     is deduped by UID, so the count is 2 and not 4;
+#   * the event that is in both parts is read once;
+#   * check_ics_attendee_count() sees exactly two attendees -- those of the
+#     duplicate copy and of the changed occurrence are not counted again;
 #   * check_ics_random_start_time() fires on the odd (non-zero seconds) DTSTART;
 #   * URIs from the invite reach the URI detail list under type 'ics';
 #   * the original text/plain body is preserved.
@@ -29,7 +31,7 @@ use Test::More;
 #
 # The handler is pure Perl (no external binary), so this test runs everywhere.
 
-plan tests => 15;
+plan tests => 17;
 
 tstpre ("
   loadhandler Mail::SpamAssassin::Handler::ICS
@@ -40,6 +42,16 @@ tstlocalrules ('
   icstext ICS_SENTINEL   /ICSSENTINEL/
   score   ICS_SENTINEL   1.0
   describe ICS_SENTINEL  ICS event text reached the ICS handler
+
+  icstext __ICS_SENTINEL /ICSSENTINEL/
+  tflags  __ICS_SENTINEL multiple
+  meta    ICS_TWICE      __ICS_SENTINEL > 1
+  score   ICS_TWICE      1.0
+  describe ICS_TWICE     duplicate copy of an event was read (should NOT fire)
+
+  icstext ICS_RECUR      /ICSRECURRENCE/
+  score   ICS_RECUR      1.0
+  describe ICS_RECUR     text of a changed occurrence reached the ICS handler
 
   icstext ICS_SUSP       /\b(docusign|secure link)\b/i
   score   ICS_SUSP       1.0
@@ -92,6 +104,7 @@ tstlocalrules ('
 
 %patterns = (
   ' 1.0 ICS_SENTINEL ',  'ics_text',
+  ' 1.0 ICS_RECUR ',     'ics_recurrence_exception',
   ' 1.0 ICS_SUSP ',      'ics_suspicious_text',
   ' 1.0 ICS_ATTENDEES ', 'ics_attendee_count',
   ' 1.0 ICS_DTSEC ',     'ics_dtstart_nonzero_seconds',
@@ -100,6 +113,9 @@ tstlocalrules ('
   ' 1.0 ICS_RENDERED ',  'ics_rendered_into_body',
   ' 1.0 ICS_INLINE_IMG ','ics_event_prop_matches_raw_param',
   ' 1.0 ICS_ATTACH_DELIM ','ics_event_prop_delimited_regex',
+);
+%anti_patterns = (
+  ' 1.0 ICS_TWICE ',     'ics_duplicate_event_read',
 );
 
 ok (sarun ("-L -t < data/nice/handler_ics", \&patterns_run_cb));

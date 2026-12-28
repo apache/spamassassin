@@ -189,34 +189,35 @@ sub handle_ics {
     event_count => 0,
     props       => {},
     seen        => {},
+    uids        => {},
     nodes       => [],   # every ICS part, for _get_ics_text to gather rendered text
   };
 
   # Parse the part into per-event records, then merge each event exactly once,
-  # keyed by its UID.  Senders (e.g. Google Calendar) routinely attach the same
-  # invite twice -- once inline as text/calendar and once as a base64
+  # keyed by its UID, text and links.  Senders (e.g. Google Calendar) routinely
+  # attach the same invite twice -- once inline as text/calendar and once as a base64
   # application/ics file -- and both copies reach the handler.  The two copies are
   # NOT byte-identical (different line folding / CRLF), so a raw-bytes fingerprint
-  # would not catch them; the event UID is the RFC 5545 identity of the invite and
-  # is stable across both serialisations.  Distinct events (e.g. recurrence
-  # exceptions) have distinct UIDs and are all counted.
+  # would not catch them; the UID and the parsed text are the same in both.  The
+  # UID is not enough: a changed occurrence of a repeating event has the UID of the
+  # series (RFC 5545, RECURRENCE-ID).
   my $events = $self->_parse_ics($data);
 
   my %content;   # MIME type => [ values ] from this node's (deduped) events
 
   for my $ev ( @$events ) {
-    # Fall back to a content fingerprint for events with no UID, so duplicate
-    # UID-less events across the two parts still collapse without merging
-    # genuinely different UID-less events together.
-    my $key = defined($ev->{uid}) && $ev->{uid} ne ''
-      ? "uid:$ev->{uid}"
-      : 'fp:'.join("\x00", (map { @{ $ev->{content}{$_} } } sort keys %{ $ev->{content} }),
+    my $uid = defined($ev->{uid}) ? $ev->{uid} : '';
+    my $key = join("\x00", $uid, (map { @{ $ev->{content}{$_} } } sort keys %{ $ev->{content} }),
                            map { $_->[0] } @{$ev->{uris}});
 
     if ($ics->{seen}{$key}++) {
-      log_dbg("skipping duplicate event ($key): ".($node->{name} || '?'));
+      log_dbg("skipping duplicate event ($uid): ".($node->{name} || '?'));
       next;
     }
+
+    # Count the attendees of a repeating event once, not again for each changed
+    # occurrence.
+    delete $ev->{props}{ATTENDEE} if $uid ne '' && $ics->{uids}{$uid}++;
 
     push @{ $content{$_} }, @{ $ev->{content}{$_} } for keys %{ $ev->{content} };
 
@@ -264,7 +265,7 @@ sub handle_ics {
 # props holds every property's raw (unfolded) content line keyed by upper-cased
 # name, for check_ics_event_prop to search (the "random start time" signal is
 # derived from the raw DTSTART line).  Returning per-event lets handle_ics dedupe
-# by UID.  Only properties inside a VEVENT are considered.
+# them.  Only properties inside a VEVENT are considered.
 sub _parse_ics {
   my ($self, $data) = @_;
 
