@@ -12,7 +12,7 @@ use constant HAS_SQLITE => eval { require DBD::SQLite; 1 };
 use constant HAS_AI_FANN => eval { require AI::FANN; 1 };
 
 plan skip_all => 'AI::FANN not installed' unless HAS_AI_FANN;
-plan tests => 64;
+plan tests => 65;
 
 sub nn_reinit {
   my $extra = shift || '';
@@ -319,6 +319,27 @@ SKIP: {
   # an untrained network has no hidden layers
   is(AI::FANN->new_from_file($model)->num_layers, 4,
     'SQLite backend: a network for pruned terms is trained');
+}
+
+# A term with other than ASCII characters is the same in SQL and in a message
+
+SKIP: {
+  skip 'DBD::SQLite not installed', 1 unless HAS_SQLITE;
+
+  nn_reinit();
+  require Mail::SpamAssassin::Plugin::NeuralNetwork;
+  my $conf = { neuralnetwork_dsn => "dbi:SQLite:$userstate/NN/neural.db",
+    neuralnetwork_vocab_cap => 10, neuralnetwork_cache_ttl => 0,
+    neuralnetwork_min_spam_count => 0, neuralnetwork_min_ham_count => 0 };
+  my $nn = bless({ main => { username => 'u', conf => $conf } },
+    'Mail::SpamAssassin::Plugin::NeuralNetwork');
+  $nn->_init_sql_connection($conf);
+  my $term = "caf\x{e9}";
+  utf8::upgrade($term);
+  $nn->_save_vocabulary_to_sql({ $term => { total => 1, docs => 1, spam => 1 } });
+  my (undef, $size) = $nn->_text_to_features($conf, "$userstate/NN", 1, 1, undef, [$term]);
+  is($size, 1, 'SQLite backend: a non-ASCII term is not counted twice');
+  delete $nn->{dbh};
 }
 
 # Forgetting a message removes all its tokens from the SQL vocabulary

@@ -1999,6 +1999,11 @@ sub _init_sql_connection {
     if ($dsn =~ /^dbi:mysql/i) {
       $attrs{mysql_enable_utf8mb4} = 1;
     }
+    # Without this SQLite returns bytes, and a term with other than ASCII
+    # characters is not equal to the same term of a message
+    if ($dsn =~ /^dbi:SQLite/i) {
+      $attrs{sqlite_unicode} = 1;
+    }
     $self->{dbh} = DBI->connect($dsn, $username, $password, \%attrs);
     # use SET NAMES in case the DSN or server default differs.
     if ($dsn =~ /^dbi:(?:mysql)/i) {
@@ -2424,7 +2429,7 @@ sub _delete_from_training_buffer {
   my %counts;
   for my $token (@$tokens_ref) {
     my $t = $token;
-    utf8::encode($t) if utf8::is_utf8($t);  # SQLite returns bytes
+    utf8::encode($t) if utf8::is_utf8($t);  # some drivers return bytes
     $counts{$t}++ if $t !~ /^[UD]\*/;
   }
 
