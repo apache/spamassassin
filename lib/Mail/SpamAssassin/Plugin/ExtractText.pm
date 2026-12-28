@@ -1045,7 +1045,7 @@ sub post_message_parse {
   my $conf = $self->{main}->{conf};
   my $maxparts = $conf->{extracttext_maxparts};
   my $ttimeout = $conf->{extracttext_timeout_total} ||
-    $conf->{extracttext_timeout} > 10 ? $conf->{extracttext_timeout} : 10;
+    ($conf->{extracttext_timeout} > 10 ? $conf->{extracttext_timeout} : 10);
   my $nparts = 0;
   foreach my $part ($msg->find_parts(qr/./, 1)) {
     next unless $part->is_leaf;
