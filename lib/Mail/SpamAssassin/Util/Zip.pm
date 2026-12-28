@@ -177,9 +177,10 @@ sub header_count {
 =item member_contents($member, $limit)
 
 Uncompresses the L<Archive::Zip::Member> C<$member>.  Returns the data, or undef
-if the member is encrypted, cannot be read, or uncompresses to more than
-C<$limit> bytes; and as a second value the number of bytes uncompressed, which
-callers should count against their limits whether or not the data is returned.
+if the member is encrypted or a directory, cannot be read, or uncompresses to
+more than C<$limit> bytes; and as a second value the number of bytes
+uncompressed, which callers should count against their limits whether or not the
+data is returned.
 
 =back
 
@@ -187,7 +188,7 @@ callers should count against their limits whether or not the data is returned.
 
 sub member_contents {
   my ($member, $limit) = @_;
-  return (undef, 0) if $member->isEncrypted();
+  return (undef, 0) if $member->isEncrypted() || $member->isDirectory();
   return (undef, 0) if $member->uncompressedSize() > $limit;
 
   my $old_handler = Archive::Zip::setErrorHandler(\&_zip_error);

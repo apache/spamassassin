@@ -7,7 +7,7 @@ use constant HAS_ARCHIVE_ZIP => eval { require Archive::Zip; Archive::Zip->VERSI
 
 use Test::More;
 plan skip_all => 'Need Archive::Zip 1.34 or later for this test' unless HAS_ARCHIVE_ZIP;
-plan tests => 12;
+plan tests => 14;
 
 tstlocalrules (q{
   loadplugin Mail::SpamAssassin::Plugin::OLEVBMacro
@@ -97,4 +97,28 @@ ok_all_patterns();
 %anti_patterns = ();
 
 sarun ("-L -t < data/spam/olevbmacro/target_uri.eml", \&patterns_run_cb);
+ok_all_patterns();
+clear_pattern_counters();
+
+# an empty directory entry with compressed data, before the macro
+%patterns = (
+  q{ 0.1 OLEMACRO_FOUND }, '',
+  q{ 0.1 OLEMACRO_MALICE }, '',
+);
+
+tstfile (q{From: sender@example.com
+To: recipient@example.com
+Subject: zip directory entry
+Message-ID: <zipdir@example.com>
+MIME-Version: 1.0
+Content-Type: application/octet-stream; name="test.docm"
+Content-Transfer-Encoding: base64
+
+UEsDBBQAAAAIAAAAIVwAAAAAAgAAAAAAAAAGAAAAYS5iaW4vAwBQSwMEFAAAAAgAAAAhXJ/j1acQ
+AAAADgAAABMAAAB3b3JkL3ZiYVByb2plY3QuYmluCy5NUnAsLcn3L0jN09AEAFBLAQIUABQAAAAI
+AAAAIVwAAAAAAgAAAAAAAAAGAAAAAAAAAAAAAAAAAAAAAABhLmJpbi9QSwECFAAUAAAACAAAACFc
+n+PVpxAAAAAOAAAAEwAAAAAAAAAAAAAAAAAmAAAAd29yZC92YmFQcm9qZWN0LmJpblBLBQYAAAAA
+AgACAHUAAABnAAAAAAA=
+});
+sarun ("-L -t < $workdir/mail.txt", \&patterns_run_cb);
 ok_all_patterns();
