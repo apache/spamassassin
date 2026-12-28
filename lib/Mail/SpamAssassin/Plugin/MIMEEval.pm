@@ -250,7 +250,7 @@ sub _check_mime_header {
     $pms->{mime_base64_encoded_text} = 1;
   }
 
-  if ($charset =~ /iso-\S+-\S+\b/i &&
+  if ($charset =~ /iso-\S[^\s-]*-\S+\b/i &&
       $charset !~ /iso-(?:8859-\d{1,2}|2022-(?:jp|kr))\b/)
   {
     $pms->{mime_bad_iso_charset} = 1;

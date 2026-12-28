@@ -3830,7 +3830,7 @@ sub all_to_addrs {
   my @rcvdaddrs;
   foreach my $line (@rcvd) {
     next unless defined $line;
-    if ($line =~ / for <?(\S+\@(\S+?))>?;/) {
+    if ($line =~ / for <?(\S+\@([^\s\@;>]++))>?;/) {
       if (is_fqdn_valid(idn_to_ascii($2), 1)) {
         push @rcvdaddrs, $1;
       }

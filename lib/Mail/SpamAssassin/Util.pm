@@ -1013,7 +1013,7 @@ sub base64_decode {
   {
     # only use MIME::Base64 when the XS and Perl are both correct and quiet
     local $1;
-    s/(=+)(?!=*$)/'A' x length($1)/ge;
+    s/(?<!=)(=++)(?!$)/'A' x length($1)/ge;
 
     # If only a certain number of bytes are requested, truncate the encoded
     # version down to the appropriate size and return the requested bytes

@@ -1289,10 +1289,10 @@ sub remove_spamassassin_markup {
 
       # Ok, we're in the mime header ...  Capture the appropriate headers...
       $flag = 1;
-      if ( $msg[$i] =~ /^Content-Type:\s+(.+?)\s*$/i ) {
+      if ( $msg[$i] =~ /^Content-Type:\s++(.*\S)\s*$/i ) {
         $ct = $1;
       }
-      elsif ( $msg[$i] =~ /^Content-Description:\s+(.+?)\s*$/i ) {
+      elsif ( $msg[$i] =~ /^Content-Description:\s++(.*\S)\s*$/i ) {
         $cd = $1;
       }
     }
