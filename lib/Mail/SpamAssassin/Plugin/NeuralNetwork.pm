@@ -550,6 +550,7 @@ sub _text_to_features {
 
     # Read the vocabulary (format: { terms => {word => {total=>n,docs=>m,spam=>s,ham=>h}}, _doc_count => N, _spam_count => S, _ham_count => H })
     my %vocabulary = %{ $self->_load_vocabulary($conf, $nn_data_dir, $train) };
+    return if $train && $self->_sql_unavailable($conf);
 
     # Ensure we have enough spam and ham examples in the vocabulary
     my $min_spam = $conf->{neuralnetwork_min_spam_count};
@@ -704,6 +705,10 @@ sub _learn_message {
   }
 
   $self->_init_sql_connection($conf) if defined $conf->{neuralnetwork_dsn};
+  if ($self->_sql_unavailable($conf)) {
+    info("SQL database not available, message not learned");
+    return 0;
+  }
   my $min_text_len = $conf->{neuralnetwork_min_text_len};
   my $learning_rate = $conf->{neuralnetwork_learning_rate};
   my $momentum = $conf->{neuralnetwork_momentum};
@@ -803,6 +808,8 @@ sub _learn_message {
   my ($feature_vectors, $vocab_size, $vocab_keys_ref) = _text_to_features($self, $self->{main}->{conf}, $nn_data_dir, $update_vocab, $isspam, undef, @email_token_lists);
 
   unless ($feature_vectors && @$feature_vectors) {
+    info("SQL database not available, message not learned")
+      if $self->_sql_unavailable($conf);
     return;
   }
 
@@ -857,6 +864,10 @@ sub _learn_message {
     $conf, $nn_data_dir, $dataset_path,
     $num_input, $num_hidden1, $num_hidden2, $num_output_neurons,
     $buffer_spam_count, $buffer_ham_count, $train_algorithm, $vocab_keys_ref);
+  if ($self->_sql_unavailable($conf)) {
+    info("SQL database not available, message not learned");
+    return 0;
+  }
 
   # When _retrain_from_vocabulary couldn't supply a balanced training set
   # (training buffer one-sided) and no existing model is in memory or on disk,
@@ -925,6 +936,10 @@ sub _learn_message {
     $self->_periodic_retrain_if_needed($conf, $nn_data_dir, $network,
       $vocab_for_balance{_learns_since_retrain},
       $locked_num_input, $locked_vocab_keys_ref, $rb_needs_retrain);
+  if ($self->_sql_unavailable($conf)) {
+    info("SQL database not available, model not saved");
+    return 0;
+  }
 
   # Use the cleared buffer returned by a successful retrain,
   # or fall back to the current in-memory buffer.
@@ -1408,6 +1423,7 @@ sub _retrain_from_vocabulary {
     my $vocab_ref = $self->_load_vocabulary_from_sql($self->{main}->{username});
     %vocabulary = %{$vocab_ref} if ref($vocab_ref) eq 'HASH';
   }
+  return if $self->_sql_unavailable($conf);
   if (!keys %{$vocabulary{terms} || {}}) {
     my $vocab_path = File::Spec->catfile($nn_data_dir, 'vocabulary-' . $self->_user_file_part() . '.data');
     if (-f $vocab_path) {
@@ -1703,6 +1719,10 @@ sub _check_neuralnetwork {
   $pms->{neuralnetwork_prediction} = undef;
 
   $self->_init_sql_connection($conf) if defined $conf->{neuralnetwork_dsn};
+  if ($self->_sql_unavailable($conf)) {
+    dbg("SQL database not available, skipping prediction");
+    return;
+  }
   my $min_text_len = $conf->{neuralnetwork_min_text_len};
   my $spam_threshold = $conf->{neuralnetwork_spam_threshold};
   my $ham_threshold  = $conf->{neuralnetwork_ham_threshold};
@@ -1993,6 +2013,14 @@ sub _init_sql_connection {
     warn "NeuralNetwork: SQL connection failed: $err\n";
     undef $self->{dbh};
   };
+}
+
+# True if SQL is configured but there is no connection: it was not possible to
+# connect, or a query failed. The files of the backend without SQL must not be
+# used instead, since the model belongs to the terms in SQL.
+sub _sql_unavailable {
+  my ($self, $conf) = @_;
+  return $conf->{neuralnetwork_dsn} && !$self->{dbh};
 }
 
 sub _create_vocabulary_table {
@@ -2696,6 +2724,8 @@ sub _load_vocabulary_from_sql {
     dbg("Pre-check query failed: " . ($@ || 'unknown'));
     undef $self->{dbh};
   };
+  # do not cache the result of a failed query
+  return \%vocabulary unless $self->{dbh};
 
   my $conf     = $self->{main}->{conf};
   my $min_spam = $conf->{neuralnetwork_min_spam_count};
@@ -2740,6 +2770,7 @@ sub _load_vocabulary_from_sql {
     dbg("Failed to load vocabulary from SQL: $err");
     undef $self->{dbh};
   };
+  return \%vocabulary unless $self->{dbh};
 
   # Cache the vocabulary with timestamp
   $self->{_vocab_cache}{$username} = \%vocabulary;
