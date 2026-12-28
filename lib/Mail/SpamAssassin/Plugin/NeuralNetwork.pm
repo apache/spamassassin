@@ -1136,16 +1136,20 @@ sub forget_message {
                   info("NeuralNetwork: Could not persist retrained model after forget: " . ($@ || 'unknown'));
                   unlink($tmp_path) if defined $tmp_path && -f $tmp_path;
                 };
-                my $new_vocab_keys = [ sort keys %$full_terms ];
-                if (defined $conf->{neuralnetwork_dsn} && $self->{dbh}) {
-                  $self->_save_model_vocab_to_sql($new_vocab_keys);
-                } else {
-                  $self->_save_model_vocab($new_vocab_keys, $nn_data_dir);
+                # the terms must be those of the model on disk
+                if ($model_rebuilt) {
+                  my $new_vocab_keys = [ sort keys %$full_terms ];
+                  if (defined $conf->{neuralnetwork_dsn} && $self->{dbh}) {
+                    $self->_save_model_vocab_to_sql($new_vocab_keys);
+                  } else {
+                    $self->_save_model_vocab($new_vocab_keys, $nn_data_dir);
+                  }
+                  $self->{neural_model}            = $rebuilt;
+                  $self->{_neural_model_load_time} = time();
+                  delete $self->{_model_vocab_cache};
+                  delete $self->{_model_vocab_cache_t};
+                  info("NeuralNetwork: Retrained model with $full_vocab_size vocabulary terms after forget");
                 }
-                $self->{neural_model}            = $rebuilt;
-                $self->{_neural_model_load_time} = time();
-                delete $self->{_model_vocab_cache};
-                info("NeuralNetwork: Retrained model with $full_vocab_size vocabulary terms after forget");
                 $locker->safe_unlock($dataset_path);
               }
             }
