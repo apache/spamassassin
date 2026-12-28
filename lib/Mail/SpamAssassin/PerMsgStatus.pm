@@ -1495,17 +1495,22 @@ sub rewrite_no_report_safe {
       }
 
       # Deal with header rewriting
+      my $next = 0;
       foreach (@pristine_headers) {
+        $next++;
         # if we're not going to do a rewrite, skip this header!
         next if (!/^(From|Subject|To):/i);
 	my $hdr = ucfirst(lc($1));
 	next if (!defined $self->{conf}->{rewrite_header}->{$hdr});
 
 	# pop the original version onto the end of the header array
-        if ($created_subject) {
+        if ($created_subject && $hdr eq 'Subject') {
           push(@pristine_headers, "X-Spam-Prev-Subject: (nonexistent)\n");
         } else {
-          push(@pristine_headers, "X-Spam-Prev-$_");
+          # with its continuation lines
+          my $end = $next;
+          $end++ while $end < @pristine_headers && $pristine_headers[$end] =~ /^[ \t]/;
+          push(@pristine_headers, join('', "X-Spam-Prev-$_", @pristine_headers[$next .. $end-1]));
         }
 
 	# Figure out the rewrite piece
@@ -1531,7 +1536,7 @@ sub rewrite_no_report_safe {
       # supposed to mark it up.
       my $created_subject = 0;
       my $subject = $self->{msg}->get_pristine_header('Subject');
-      if (!defined($subject)
+      if (!defined($subject) && defined $self->{subjprefix}
             && exists $self->{conf}->{rewrite_header}->{'Subject'})
       {
         push(@pristine_headers, "Subject: \n");

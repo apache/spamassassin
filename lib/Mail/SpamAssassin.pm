@@ -1344,16 +1344,16 @@ sub remove_spamassassin_markup {
   if ($hdrs =~ /^X-Spam-Prev-Subject:\s*\(nonexistent\)$/m
         && $hdrs !~ /^Subject:.*\(nonexistent\).*$/m)
   {
-    $hdrs =~ s/(^|\n)X-Spam-Prev-Subject:\s*\(nonexistent\)\n/$1\n/s;
-    $hdrs =~ s/(^|\n)Subject:\s*[ \t]*.*\n(?:\s+\S.*\n)*/$1\n/s;
+    $hdrs =~ s/^X-Spam-Prev-Subject:.*\n(?:[ \t].*\n)*//gm;
+    $hdrs =~ s/^Subject:.*\n(?:[ \t].*\n)*//m;
   }
 
   # 3.0 version -- revert from X-Spam-Prev to original ...
-  while ($hdrs =~ s/^X-Spam-Prev-(([^:]+:)[ \t]*.*\n(?:\s+\S.*\n)*)//m) {
+  while ($hdrs =~ s/^X-Spam-Prev-(([^:]+:)[ \t]*.*\n(?:[ \t].*\n)*)//m) {
     my($hdr, $name) = ($1,$2);
 
     # If the rewritten version doesn't exist, we should deal with it anyway...
-    unless ($hdrs =~ s/^\Q$name\E[ \t]*.*\n(?:\s+\S.*\n)*/$hdr/m) {
+    unless ($hdrs =~ s/^\Q$name\E[ \t]*.*\n(?:[ \t].*\n)*/$hdr/m) {
       $hdrs =~ s/\n\n/\n$hdr\n/;
     }
   }
