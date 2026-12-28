@@ -1100,7 +1100,7 @@ sub forget_message {
         my $full_terms      = ref($full_vocab_ref) eq 'HASH' ? ($full_vocab_ref->{terms} || {}) : {};
         my $full_vocab_size = scalar keys %$full_terms;
         if ($full_vocab_size > 0) {
-          my ($rebuilt) = eval { $self->_retrain_from_vocabulary($conf, $nn_data_dir, $full_vocab_size) };
+          my ($rebuilt, $rebuilt_keys) = eval { $self->_retrain_from_vocabulary($conf, $nn_data_dir, $full_vocab_size) };
           if (!$rebuilt) {
             dbg("NeuralNetwork: Retrain after forget failed: " . ($@ || 'undef'));
           } else {
@@ -1138,17 +1138,16 @@ sub forget_message {
                 };
                 # the terms must be those of the model on disk
                 if ($model_rebuilt) {
-                  my $new_vocab_keys = [ sort keys %$full_terms ];
                   if (defined $conf->{neuralnetwork_dsn} && $self->{dbh}) {
-                    $self->_save_model_vocab_to_sql($new_vocab_keys);
+                    $self->_save_model_vocab_to_sql($rebuilt_keys);
                   } else {
-                    $self->_save_model_vocab($new_vocab_keys, $nn_data_dir);
+                    $self->_save_model_vocab($rebuilt_keys, $nn_data_dir);
                   }
                   $self->{neural_model}            = $rebuilt;
                   $self->{_neural_model_load_time} = time();
                   delete $self->{_model_vocab_cache};
                   delete $self->{_model_vocab_cache_t};
-                  info("NeuralNetwork: Retrained model with $full_vocab_size vocabulary terms after forget");
+                  info("NeuralNetwork: Retrained model with " . scalar(@$rebuilt_keys) . " vocabulary terms after forget");
                 }
                 $locker->safe_unlock($dataset_path);
               }
@@ -1320,6 +1319,20 @@ sub _rank_terms {
   return @ranked;
 }
 
+# Returns the sorted terms for a model. If they are more than $vocab_cap, the
+# lowest ranked ones are left out, down to 90% of the cap.
+sub _terms_within_cap {
+  my ($vocabulary, $vocab_cap) = @_;
+  my $terms = $vocabulary->{terms} || {};
+  my @kept = keys %$terms;
+  if (@kept > $vocab_cap) {
+    @kept = _rank_terms($terms, $vocabulary->{_spam_count}, $vocabulary->{_ham_count});
+    splice(@kept, int($vocab_cap * 0.9) || 1);
+  }
+  @kept = sort @kept;
+  return @kept;
+}
+
 # Prune vocabulary to keep only the top $vocab_cap terms ranked by chi-squared
 # discriminativeness score, ensuring the most class-separating terms are kept.
 sub _prune_vocabulary {
@@ -1450,9 +1463,9 @@ sub _retrain_from_vocabulary {
     @vocab_keys = @$restricted_keys_ref;
     $vocab_size = scalar @vocab_keys;
   } else {
-    @vocab_keys = sort keys %{$terms};
-    my $actual_size = scalar @vocab_keys;
-    return unless $actual_size == $vocab_size;
+    return unless scalar(keys %{$terms}) == $vocab_size;
+    @vocab_keys = _terms_within_cap(\%vocabulary, $conf->{neuralnetwork_vocab_cap});
+    $vocab_size = scalar @vocab_keys;
   }
 
   my $spam_docs = $vocabulary{_spam_count} || 1;
@@ -3196,16 +3209,9 @@ sub _periodic_retrain_if_needed {
       $self->_flush_training_buffer($meta->{_tbuf});
       $vref = $self->_load_vocabulary_from_sql($username);
     }
-    my $terms = ref($vref) eq 'HASH' ? ($vref->{terms} || {}) : {};
-    @current_vocab_keys = sort keys %$terms;
-    # Rows of the previous model are not pruned from SQL, so leave out the
-    # lowest ranked terms here to keep the vocabulary within the cap.
-    my $vocab_cap = $conf->{neuralnetwork_vocab_cap};
-    if ($vocab_cap > 0 && @current_vocab_keys > $vocab_cap) {
-      my @ranked = _rank_terms($terms, $vref->{_spam_count}, $vref->{_ham_count});
-      splice(@ranked, int($vocab_cap * 0.9) || 1);
-      @current_vocab_keys = sort @ranked;
-    }
+    # Rows of the previous model are not pruned from SQL, so the vocabulary can
+    # have more terms than the cap.
+    @current_vocab_keys = _terms_within_cap($vref, $conf->{neuralnetwork_vocab_cap});
     $current_vocab_size = scalar @current_vocab_keys;
   } else {
     my $vocab_path = File::Spec->catfile($nn_data_dir, 'vocabulary-' . $self->_user_file_part() . '.data');
