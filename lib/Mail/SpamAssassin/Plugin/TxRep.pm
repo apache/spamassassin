@@ -458,9 +458,11 @@ to avoid false score adjustments due to repeated scanning of the same message,
 and to allow proper relearning of messages that were either previously wrongly
 learned, or need to be relearned after modifying the learn penalty or bonus.
 
-The DKIM signer or SPF pass that a scan found is recorded too. sa-learn does
-no DKIM or SPF checks. It uses the recorded result to change the same
-reputations as the scan did.
+The DKIM signer or SPF pass that a scan found is recorded too, and which
+relay's IP address it used when the message passed more than one. sa-learn
+does no DKIM or SPF checks, and does not know the score of the scan, by which
+the relay is chosen. It uses what is recorded to change the same reputations
+as the scan did.
 
 =cut
 
@@ -1418,7 +1420,7 @@ sub check_senders_reputation {
   $domain =~ s/^.+@//;
 
   # Find the last untrusted relay and populate helo and original IP
-  my ($origip, $helo);
+  my ($origip, $helo, $lowip, $highip);
   if (defined $pms->{relays_trusted} || defined $pms->{relays_untrusted}) {
     my $trusteds = @{$pms->{relays_trusted}};
     foreach my $rly ( @{$pms->{relays_trusted}}, @{$pms->{relays_untrusted}} ) {
@@ -1446,15 +1448,26 @@ sub check_senders_reputation {
 	# at low spam scores (<2) ignore trusted/untrusted
 	# set IP to 127.0.0.1 for any internal IP, so that it can be distinguished from none (AWL bug 6357)
 	if ((--$trusteds >=  0 || $msgscore<2) && !$msg_id && $rly->{id})            {$msg_id = $rly->{id};}
-	if (($trusteds   >= -1 || $msgscore<2) && !$rly->{ip_private} && $rly->{ip}) {$origip = $rly->{ip};}
-	if ( $trusteds   >=  0     && !$origip &&  $rly->{ip_private} && $rly->{ip}) {$origip = '127.0.0.1';}
+	if (!$rly->{ip_private} && $rly->{ip}) {
+	    $lowip  = $rly->{ip};
+	    $highip = $rly->{ip} if $trusteds >= -1;
+	} elsif ($trusteds >= 0 && $rly->{ip}) {
+	    $lowip  ||= '127.0.0.1';
+	    $highip ||= '127.0.0.1';
+	}
     }
+    $origip = $msgscore<2 ? $lowip : $highip;
   }
 
-  # only a scan has DKIM and SPF results, get those stored for the message
+  # only a scan has DKIM and SPF results and the score that chose the relay,
+  # get those stored for the message
   my $signer;
   if (($self->{learning} || $self->{forgetting}) && $self->{conf}->{txrep_track_messages} && $msg_id) {
     $signer = $self->message_signer($msg_id);
+    if (defined $signer && $signer =~ s/^ip=(\S+) ?//) {
+      $origip = $1 eq 'none' ? undef : $1;
+      dbg("TxRep: relay used by the scan: $1");
+    }
   }
 
   # Look for previous scores of the same message, for instance when doing re-learning
@@ -1585,7 +1598,12 @@ sub check_senders_reputation {
   # Track message ID
   if ($self->{conf}->{txrep_track_messages} && $msg_id) {
     $self->check_reputations($pms, 'MSG_ID', $msg_id, undef, $date, $msgscore);
-    $self->message_signer($msg_id, $self->{forgetting} ? undef : $signer) if $signer;
+    # keep it when the message is forgotten too, to learn it again as another class
+    # a scan that has nothing to store removes an old one
+    my @stored = $signer ? $signer : ();
+    unshift(@stored, 'ip='.($origip || 'none')) if ($lowip || '') ne ($highip || '');
+    $self->message_signer($msg_id, @stored ? join(' ', @stored) : undef)
+      if @stored || !($self->{learning} || $self->{forgetting});
   }
   # Close any open resources
   if (!defined $self->{txKeepStoreTied}) {

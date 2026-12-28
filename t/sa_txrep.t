@@ -7,7 +7,7 @@ use Test::More;
 
 my @dbmods = grep eval "require $_", ('DB_File', 'GDBM_File', 'SDBM_File');
 plan skip_all => "No db module is available" unless @dbmods;
-plan tests => 11 * @dbmods;
+plan tests => 13 * @dbmods;
 
 # ---------------------------------------------------------------------------
 
@@ -65,6 +65,10 @@ my $rules = q(
   q{ 3.3 TXREP } => 'Score normalizing',
 );
 
+%txrep_pattern5 = (
+  q{ -5.0 TXREP } => 'Score normalizing',
+);
+
 # %d makes it another message
 my $spf_mail = q{Received-SPF: pass (mx.example.net: domain of sender@example.com designates
  192.0.2.1 as permitted sender) client-ip=192.0.2.1;
@@ -79,6 +83,15 @@ Date: Tue, 22 Dec 2026 01:00:00 +0000
 
 This is message %d.
 };
+
+# the same without SPF, and through another relay before that one: a scan uses
+# the last relay's IP at a low score, and the first untrusted one's at a high
+my $relay_mail = $spf_mail;
+$relay_mail =~ s/^Received-SPF: .*?(?=^Received: )//ms or die;
+$relay_mail =~ s/^(?=From: )/Received: from [203.0.113.9] (unknown [203.0.113.9])
+ by out.example.com (Postfix) with ESMTP id 4ABC12DEE;
+ Tue, 22 Dec 2026 00:59:58 +0000 (UTC)
+/m or die;
 
 tstpre ("
   loadplugin Mail::SpamAssassin::Plugin::TxRep
@@ -237,4 +250,38 @@ foreach my $dbmodule (@dbmods) {
   sarun ("-L -t < $workdir/mail.txt", \&patterns_run_cb);
   ok_all_patterns();
   clear_pattern_counters();
+
+  # sa-learn corrects a message that was scanned, and learned as spam: Bayes
+  # has TxRep forget it first, and both change the reputations that the scan
+  # used, those of an SPF pass, or of the relay that its score chose
+  foreach my $mail ($spf_mail, $relay_mail) {
+    tstprefs("
+    use_txrep 1
+    use_bayes 1
+    bayes_auto_learn 0
+    bayes_path ./$userstate/bayes_$dbmodule
+    auto_welcomelist_path ./$userstate/txreptest
+    auto_welcomelist_file_mode 0755
+    auto_welcomelist_db_modules $dbmodule
+    header SPF_PASS eval:check_for_spf_pass()
+    score SPF_PASS -0.001
+    header TEST_SUBJECT Subject =~ /test/
+    score TEST_SUBJECT 5
+    $rules
+    ");
+    unlink("./$userstate/txreptest", "./$userstate/txreptest.pag", "./$userstate/txreptest.dir", "./$userstate/txreptest.mutex");
+
+    %patterns = ();
+    tstfile (sprintf($mail, 5));
+    sarun ("-L -t < $workdir/mail.txt", \&patterns_run_cb);
+    salearnrun ("-L --spam $workdir/mail.txt");
+    salearnrun ("-L --ham $workdir/mail.txt");
+    clear_pattern_counters();
+
+    %patterns = %txrep_pattern5;
+    tstfile (sprintf($mail, 6));
+    sarun ("-L -t < $workdir/mail.txt", \&patterns_run_cb);
+    ok_all_patterns();
+    clear_pattern_counters();
+  }
 }
