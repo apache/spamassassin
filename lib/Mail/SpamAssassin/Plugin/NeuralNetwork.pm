@@ -146,7 +146,7 @@ from ham (by chi-squared score) are kept when exceeded.
 The trained network has only about 30% of the possible connections, but its hidden
 layers grow with the vocabulary, so the size of the C<.model> file still grows
 roughly as C<vocab_cap^1.5>: about 3 MB for 10000 terms and 23 MB for 40000.
-Values above 50000 are rejected.
+The value must be between 1 and 50000; other values are rejected.
 
 =item neuralnetwork_cache_ttl n (default: 300)
 
@@ -350,7 +350,7 @@ Use this rule to define finer-grained confidence tiers.
         if ($value !~ /^\d+$/) {
           return $Mail::SpamAssassin::Conf::INVALID_VALUE;
         }
-        if ($value > 50000) {
+        if ($value < 1 || $value > 50000) {
           return $Mail::SpamAssassin::Conf::INVALID_VALUE;
         }
         $self->{neuralnetwork_vocab_cap} = $value;

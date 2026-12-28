@@ -12,7 +12,7 @@ use constant HAS_SQLITE => eval { require DBD::SQLite; 1 };
 use constant HAS_AI_FANN => eval { require AI::FANN; 1 };
 
 plan skip_all => 'AI::FANN not installed' unless HAS_AI_FANN;
-plan tests => 65;
+plan tests => 67;
 
 sub nn_reinit {
   my $extra = shift || '';
@@ -390,6 +390,24 @@ SKIP: {
   is($select->("SELECT COUNT(*) FROM neural_seen WHERE flag = 'S'"), 0,
      'SQLite backend: the message is forgotten');
   is($counter->(), 1, 'SQLite backend: the next learn rebuilds the model');
+}
+
+# A vocabulary cap of 0 is rejected, it would leave a single term
+
+nn_reinit("neuralnetwork_vocab_cap 0");
+{
+  my $sa = create_saobj();
+  $sa->init(1);
+  is($sa->{conf}->{neuralnetwork_vocab_cap}, 10000, 'a vocabulary cap of 0 is rejected');
+  $sa->finish();
+}
+
+nn_reinit("neuralnetwork_vocab_cap 1");
+{
+  my $sa = create_saobj();
+  $sa->init(1);
+  is($sa->{conf}->{neuralnetwork_vocab_cap}, 1, 'the minimum vocabulary cap is accepted');
+  $sa->finish();
 }
 
 # Without SQL, learned messages are tracked and can be forgotten or corrected
