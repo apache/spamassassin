@@ -3031,6 +3031,11 @@ sub add_uri_detail_list {
   # Bail out if no domains/hosts found?
   return if $valid_domain && !%domains;
 
+  # Keep a new URI for a later PerMsgStatus of the message, see
+  # Message::apply_handlers
+  push @{$self->{msg}->{handler_uris}}, [$uri, $types, $source, $valid_domain]
+    if $self->{handlers_running} && !exists $udl->{$uri};
+
   # Merge cleaned
   if (!$types->{noclean}) {
     if ($udl->{$uri}->{cleaned}) {

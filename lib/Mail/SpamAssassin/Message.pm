@@ -785,6 +785,7 @@ sub finish {
   delete $self->{'pristine_headers'};
   delete $self->{'line_ending'};
   delete $self->{'missing_head_body_separator'};
+  delete $self->{'handler_uris'};
 
   # Remove the queue variable, in case the body has not been parsed
   delete $self->{'parse_queue'};
@@ -1435,7 +1436,16 @@ my $warned_no_html_handler;
 
 sub apply_handlers {
   my ($self, $permsgstatus) = @_;
-  return if $self->{handlers_applied}++;
+  return if $permsgstatus->{handlers_applied}++;
+
+  # The parts are handled once.  A later PerMsgStatus, such as that of a Bayes
+  # learn after the scan, gets the URIs that the handlers found.  Their anchor
+  # text and later types are not kept.
+  if ($self->{handlers_applied}++) {
+    $permsgstatus->add_uri_detail_list(@$_) for @{$self->{handler_uris}};
+    return;
+  }
+  local $permsgstatus->{handlers_running} = 1;
 
   my $conf = $permsgstatus->{conf};
 

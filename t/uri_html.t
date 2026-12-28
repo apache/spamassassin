@@ -5,7 +5,7 @@
 use strict;
 use lib '.'; use lib 't';
 use SATest; sa_t_init("uri_html");
-use Test::More tests => 2;
+use Test::More tests => 4;
 use Mail::SpamAssassin;
 use vars qw(%patterns %anti_patterns);
 
@@ -42,6 +42,13 @@ for my $anti_pattern (keys %anti_patterns) {
   }
 }
 ok(!$failures);
+
+# a Bayes learn gets the URIs and the text of the HTML part, also after a scan
+my $bayes = $sa->call_plugins("learner_get_implementation");
+my $learn = $bayes->get_body_from_msg($mail);
+is(join("\n", sort @{$learn->{bayes_token_uris}}), join("\n", sort $msg->get_uri_list()));
+$learn = $bayes->get_body_from_msg($sa->parse($message));
+like(join("", @{$learn->{bayes_token_body}}), qr/click here/);
 
 # function to write test email
 sub write_mail {
