@@ -12,7 +12,7 @@ use constant HAS_SQLITE => eval { require DBD::SQLite; 1 };
 use constant HAS_AI_FANN => eval { require AI::FANN; 1 };
 
 plan skip_all => 'AI::FANN not installed' unless HAS_AI_FANN;
-plan tests => 63;
+plan tests => 64;
 
 sub nn_reinit {
   my $extra = shift || '';
@@ -246,7 +246,7 @@ SKIP: {
 # the same number
 
 SKIP: {
-  skip 'DBD::SQLite not installed', 2 unless HAS_SQLITE;
+  skip 'DBD::SQLite not installed', 3 unless HAS_SQLITE;
 
   nn_reinit("neuralnetwork_dsn dbi:SQLite:$userstate/NN/neural.db
   neuralnetwork_retrain_interval 1
@@ -283,6 +283,21 @@ SKIP: {
   $check->();
   is_deeply($nn->{_model_vocab_cache}, $model_terms->(),
     'SQLite backend: the terms are reloaded with the model');
+
+  # a learn does not go on with the network that was in memory before it
+  my $old = $nn->{neural_model};
+  my $network;
+  {
+    no warnings 'redefine';
+    local *Mail::SpamAssassin::Plugin::NeuralNetwork::_get_or_create_network =
+      sub { $network = $_[0]->{neural_model}; return };
+    open(my $in, '<', 'data/spam/003') or die "data/spam/003: $!";
+    my $mail = $sa->parse($in);
+    close $in;
+    $nn->learn_message({ msg => $mail, isspam => 1 });
+    $mail->finish();
+  }
+  ok($network && $network != $old, 'SQLite backend: a learn loads the model again');
   $sa->finish();
 }
 

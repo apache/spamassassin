@@ -775,7 +775,12 @@ sub _learn_message {
   my @email_token_lists = map { $_->{tokens} } @training_data;
   my @labels = map { $_->{label} } @training_data;
 
-  if (!defined $self->{neural_model} && -f $dataset_path) {
+  # Another process may have rebuilt the model since it was loaded, so load it
+  # again with its terms. Both are saved under the lock held here.
+  undef $self->{neural_model};
+  delete $self->{_model_vocab_cache};
+  delete $self->{_model_vocab_cache_t};
+  if (-f $dataset_path) {
     eval {
       $self->{neural_model} = AI::FANN->new_from_file($dataset_path);
       $self->{_neural_model_load_time} = time();
@@ -783,8 +788,6 @@ sub _learn_message {
     } or do {
       dbg("Failed to load model before training: " . ($@ || 'unknown'));
     };
-  } elsif (!-f $dataset_path) {
-    undef $self->{neural_model};
   }
   # Invalidate vocabulary cache
   if (defined $self->{_vocab_cache}) {
@@ -3321,7 +3324,7 @@ sub _get_or_create_network {
       undef $existing_network;
     } elsif ($model_size != $num_input || !$same_vocab) {
       dbg("Vocabulary changed ($num_input terms vs model $model_size); " .
-          "discarding stale model so ring-buffer retrain uses the full vocabulary");
+          "discarding stale model so ring-buffer retrain uses the current terms");
       undef $existing_network;
     } else {
       # Saturation check: if the model outputs an identical value for an all-zeros
