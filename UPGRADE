@@ -1,3 +1,47 @@
+Note for Users Upgrading to SpamAssassin 4.0.4
+----------------------------------------------
+
+- With user preferences in SQL, spamd now scans with the global settings
+  when the preferences cannot be read, as documented for
+  user_scores_fallback_to_global. That setting is on by default, but it
+  had no effect before 4.0.4: the message was passed on without a scan,
+  or "spamc -x" exited with code 74. To keep the earlier behavior, set
+  "user_scores_fallback_to_global 0" in the site configuration.
+
+- spamd --create-prefs now also works with --virtual-config-dir. Before,
+  it had no effect there. If you use both options, spamd will create a
+  user_prefs file, copied from user_prefs.template, in each virtual
+  directory that does not have one. Any settings in a customized
+  template then apply to those users. To keep the earlier behavior,
+  remove --create-prefs from the options of spamd.
+
+- sa-update now exits with code 4 or 3, not 1, when the DNS query for the
+  version of a channel fails. Code 1 again means that there is nothing
+  newer.
+
+- sa-learn now exits with code 1 whenever it cannot read a file or
+  directory, even if it processed other messages. It no longer exits
+  with code 1 only because there were no messages to process. Check any
+  script that tests the exit code.
+
+- Quotes that the local part of an address does not need are now removed,
+  so blocklist_from user@example.org also matches "user"@example.org.
+  Change any list entry that is written with such quotes.
+
+- With TxRep and an SQL database, addresses that were added to the
+  welcomelist or blocklist with the tag spf since 4.0.1, as in
+  "spamassassin --add-addr-to-welcomelist=example.com,spf", had no
+  effect. This is fixed for new entries. Add the earlier ones again.
+
+- "remove_header all Report" in the site configuration now stays in
+  effect when a user's preferences set report_safe to 0. Before,
+  report_safe 0 added the X-Spam-Report header again. A user who wants
+  the header can set "add_header spam Report _REPORT_".
+
+- The second argument of extracttext_timeout, the total time for a
+  message, now has an effect. Before, the first argument was used as the
+  total. Check the value if you set one.
+
 Note for Users Upgrading to SpamAssassin 4.0.3
 ----------------------------------------------
 
