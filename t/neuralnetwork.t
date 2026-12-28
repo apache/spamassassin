@@ -12,7 +12,7 @@ use constant HAS_SQLITE => eval { require DBD::SQLite; 1 };
 use constant HAS_AI_FANN => eval { require AI::FANN; 1 };
 
 plan skip_all => 'AI::FANN not installed' unless HAS_AI_FANN;
-plan tests => 60;
+plan tests => 63;
 
 sub nn_reinit {
   my $extra = shift || '';
@@ -240,6 +240,70 @@ SKIP: {
   is($max->(), '1 1', 'SQLite backend: nor is one below the minimum counts');
   $learn_copy->('ham', 'data/nice/001', 4, '');
   is($max->(), '3 3', 'SQLite backend: the buffer is counted once');
+}
+
+# A model is only used with the terms it was trained on, not with others of
+# the same number
+
+SKIP: {
+  skip 'DBD::SQLite not installed', 2 unless HAS_SQLITE;
+
+  nn_reinit("neuralnetwork_dsn dbi:SQLite:$userstate/NN/neural.db
+  neuralnetwork_retrain_interval 1
+  neuralnetwork_weight_prune_factor 0
+  neuralnetwork_vocab_cap 60");
+
+  my $model_terms = sub {
+    my $dbh = DBI->connect("dbi:SQLite:$userstate/NN/neural.db", "", "", { RaiseError => 1 });
+    return $dbh->selectcol_arrayref("SELECT keyword FROM neural_vocabulary
+      WHERE model_position IS NOT NULL ORDER BY model_position");
+  };
+  salearnrun("-L --spam data/spam/001", undef);
+  salearnrun("-L --ham  data/nice/001", undef);
+  my $terms = $model_terms->();
+
+  my $sa = create_saobj();
+  $sa->init(0);
+  my ($nn) = grep { ref($_) =~ /::NeuralNetwork$/ } @{ $sa->{plugins}->{plugins} };
+  my $check = sub {
+    open(my $in, '<', 'data/spam/001') or die "data/spam/001: $!";
+    my $mail = $sa->parse($in);
+    close $in;
+    $sa->check($mail)->finish();
+    $mail->finish();
+  };
+  $check->();
+
+  salearnrun("-L --ham  data/nice/002", undef);
+  is_deeply($model_terms->(), $terms, 'SQLite backend: a network is not kept for other terms');
+
+  # another process rebuilds the model
+  salearnrun("-L --spam data/spam/002", undef);
+  $nn->{_neural_model_load_time} = 0;
+  $check->();
+  is_deeply($nn->{_model_vocab_cache}, $model_terms->(),
+    'SQLite backend: the terms are reloaded with the model');
+  $sa->finish();
+}
+
+# A learn that prunes the terms trains the new network, although the table has
+# other terms besides them
+
+SKIP: {
+  skip 'DBD::SQLite not installed', 1 unless HAS_SQLITE;
+
+  nn_reinit("neuralnetwork_dsn dbi:SQLite:$userstate/NN/neural.db
+  neuralnetwork_vocab_cap 250");
+
+  my $retrain = "--cf='neuralnetwork_retrain_interval 1'";
+  salearnrun("-L $retrain --spam data/spam/001", undef);
+  salearnrun("-L $retrain --ham  data/nice/001", undef);
+  salearnrun("-L --spam data/spam/002", undef);
+  salearnrun("-L --ham  data/nice/002", undef);
+  my ($model) = glob("$userstate/NN/*.model");
+  # an untrained network has no hidden layers
+  is(AI::FANN->new_from_file($model)->num_layers, 4,
+    'SQLite backend: a network for pruned terms is trained');
 }
 
 # Forgetting a message removes all its tokens from the SQL vocabulary

@@ -853,7 +853,7 @@ sub _learn_message {
   my ($network, $network_rebuilt) = $self->_get_or_create_network(
     $conf, $nn_data_dir, $dataset_path,
     $num_input, $num_hidden1, $num_hidden2, $num_output_neurons,
-    $buffer_spam_count, $buffer_ham_count, $train_algorithm);
+    $buffer_spam_count, $buffer_ham_count, $train_algorithm, $vocab_keys_ref);
 
   # When _retrain_from_vocabulary couldn't supply a balanced training set
   # (training buffer one-sided) and no existing model is in memory or on disk,
@@ -1749,6 +1749,10 @@ sub _check_neuralnetwork {
     }
 
     my $file_mode = 0666 & ~umask();
+
+    # the cached terms belong to the previous model
+    delete $self->{_model_vocab_cache};
+    delete $self->{_model_vocab_cache_t};
 
     my $loaded = eval { AI::FANN->new_from_file($dataset_path) };
     if ($loaded && $loaded->num_outputs() == 1) {
@@ -3288,9 +3292,14 @@ sub _run_balanced_replay {
 sub _get_or_create_network {
   my ($self, $conf, $nn_data_dir, $dataset_path,
       $num_input, $num_hidden1, $num_hidden2, $num_output_neurons,
-      $buffer_spam_count, $buffer_ham_count, $train_algorithm) = @_;
+      $buffer_spam_count, $buffer_ham_count, $train_algorithm, $vocab_keys_ref) = @_;
 
-  if (defined $self->{neural_model}
+  # A network can only be kept for the same terms in the same order. After
+  # pruning, other terms can have the same count.
+  my $model_vocab = $self->_load_model_vocab($nn_data_dir) || [];
+  my $same_vocab  = join("\0", @$model_vocab) eq join("\0", @$vocab_keys_ref);
+
+  if (defined $self->{neural_model} && $same_vocab
       && $self->{neural_model}->num_inputs()  == $num_input
       && $self->{neural_model}->num_outputs() == $num_output_neurons) {
     return ($self->{neural_model}, 0);
@@ -3310,8 +3319,8 @@ sub _get_or_create_network {
       dbg("Model output size mismatch (got $model_outputs, expected $num_output_neurons); " .
           "discarding stale model");
       undef $existing_network;
-    } elsif ($model_size != $num_input) {
-      dbg("Vocabulary size changed ($num_input vs model $model_size); " .
+    } elsif ($model_size != $num_input || !$same_vocab) {
+      dbg("Vocabulary changed ($num_input terms vs model $model_size); " .
           "discarding stale model so ring-buffer retrain uses the full vocabulary");
       undef $existing_network;
     } else {
@@ -3339,7 +3348,7 @@ sub _get_or_create_network {
   my $min_spam = $conf->{neuralnetwork_min_spam_count};
   my $min_ham  = $conf->{neuralnetwork_min_ham_count};
   if ($sc >= $min_spam && $hc >= $min_ham) {
-    ($network) = $self->_retrain_from_vocabulary($conf, $nn_data_dir, $num_input);
+    ($network) = $self->_retrain_from_vocabulary($conf, $nn_data_dir, $num_input, $vocab_keys_ref);
   }
   if (!defined $network && $buffer_spam_count > 0 && $buffer_ham_count > 0) {
     # Blank-network fallback: logistic regression (no hidden layers) so that
