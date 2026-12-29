@@ -102,7 +102,8 @@ sub check_access_database {
       if ($user) {
         push(@lookfor, "From:$user\@", "$user\@");
       }
-      if ($domain) {
+      # a longer one is not a domain name
+      if ($domain && length($domain) <= 255) {
         while ($domain =~ /\./) {
           push(@lookfor, "From:$domain", $domain);
           $domain =~ s/^[^.]*\.//;
