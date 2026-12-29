@@ -74,6 +74,8 @@ sub new {
     }, $class;
 
     if ( $v == 5 ) {
+        # 48 bytes: a hash and two salts.  Some writers pad them.
+        $_ = substr($_ // '',0,48) for @$self{'O','U'};
         $self->{OE} = $encrypt->{'/OE'};
         $self->{UE} = $encrypt->{'/UE'};
     }
