@@ -2747,6 +2747,11 @@ sub _parse_header_addresses {
       # Remove comments (no nested support here)
       # a later start inside a failed run fails the same way
       $address =~ s/\((?:[^()\\]++|\\.)*+(?:\)|(*SKIP)(*FAIL))//gs;
+      # "<a@example.com>,<>" is more than one entry
+      if ($address =~ /^($header_address_mailre)>+[,;]/ &&
+          _valid_parsed_address($1)) {
+        $address = $1;
+      }
       # Validate as somewhat email looking
       if ($address !~ /^$header_address_mailre$/) {
         $invalid = 1;

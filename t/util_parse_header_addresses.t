@@ -141,6 +141,51 @@ my @data = (
     },
 );
 
+# an empty entry after a comma without a space
+push @data, {
+    in  => 'Al <al@example.net>,<>',
+    out => [
+        {
+            'phrase'  => 'Al',
+            'user'    => 'al',
+            'host'    => 'example.net',
+            'address' => 'al@example.net',
+            'comment' => undef,
+            'invalid' => 0
+        }
+    ],
+},
+# an address after a name without one is kept
+{
+    in  => '<al@example.net>,<>, Foo Bar, <x@example.org>',
+    out => [
+        {
+            'phrase'  => undef,
+            'user'    => 'al',
+            'host'    => 'example.net',
+            'address' => 'al@example.net',
+            'comment' => undef,
+            'invalid' => 0
+        },
+        {
+            'phrase'  => 'Foo Bar',
+            'user'    => undef,
+            'host'    => undef,
+            'address' => undef,
+            'comment' => undef,
+            'invalid' => 1
+        },
+        {
+            'phrase'  => undef,
+            'user'    => 'x',
+            'host'    => 'example.org',
+            'address' => 'x@example.org',
+            'comment' => undef,
+            'invalid' => 0
+        }
+    ],
+};
+
 plan tests => scalar @data;
 
 foreach my $test (@data) {
