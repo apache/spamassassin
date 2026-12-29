@@ -1097,7 +1097,11 @@ sub _check_signature {
     1;
   } or do {  # intercept die() exceptions and render safe
     my $eval_stat = $@ ne '' ? $@ : "errno=$!";  chomp $eval_stat;
+    die $eval_stat  if $eval_stat =~ /__alarm__ignore__\(.*\)/s;
     dbg("dkim: verification failed, intercepted error: $eval_stat");
+    $pms->{dkim_signed} = 1  if defined $pms->{msg}->get_header('DKIM-Signature');
+    $pms->{dkim_signatures_ready} = 1;
+    $pms->{dkim_signatures_dependable} = 1;
     return 0;           # cannot verify message
   };
   undef $str;
@@ -1146,6 +1150,9 @@ sub _check_signature {
   } elsif ($err) {
     chomp $err;
     dbg("dkim: DKIM public key lookup or verification failed: $err");
+    # keep the results of the signatures before the one that failed
+    $pms->{dkim_signed} = 1  if defined $pms->{msg}->get_header('DKIM-Signature');
+    @$signatures = grep { defined $_->result } $verifier->signatures;
   }
   $pms->{dkim_signatures_ready} = 1;
   if (!@$signatures || !$pms->{tests_already_hit}->{'__TRUNCATED'}) {

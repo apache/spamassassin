@@ -10,7 +10,7 @@ use SATest; sa_t_init("dkim");
 
 use vars qw(%patterns %anti_patterns);
 
-my $tests = 258;
+my $tests = 262;
 my $version;
 
 use constant HAS_DKIM_VERIFIER => eval {
@@ -191,6 +191,15 @@ closedir(DIR) or die "Error closing directory $dirname: $!";
   'DKIM_ADSP_NXDOMAIN / DKIM_VALID DKIM_ADSP_DISCARD  DKIM_ADSP_ALL', # 22 xxx
 );
 test_samples(\@test_filenames, \@patt_antipatt_list);
+
+# a signature that makes Mail::DKIM die does not stop the ADSP check
+open(OUT, ">$workdir/seal.eml") or die;
+print OUT "DKIM-Signature: v=1; a=rsa-sha256; c=seal/seal; i=5; d=example.net;\n",
+          " s=s1; h=from; bh=AAAA; b=AAAA\n",
+          "From: test\@sa-test-dis.spamassassin.org\n\ntest\n";
+close OUT or die;
+test_samples(["$workdir/seal.eml"],
+             ['DKIM_SIGNED DKIM_INVALID DKIM_ADSP_DISCARD / DKIM_VALID']);
 
 STDOUT->autoflush(1);
 

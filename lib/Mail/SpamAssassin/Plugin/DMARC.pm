@@ -382,21 +382,27 @@ sub _check_dmarc {
   $dmarc->header_from_raw($from_addr);
 
   my $suppl_attrib = $pms->{msg}->{suppl_attrib};
-  if (defined $suppl_attrib && exists $suppl_attrib->{dkim_signatures}) {
-    my $dkim_signatures = $suppl_attrib->{dkim_signatures};
-    foreach my $signature ( @$dkim_signatures ) {
-      $dmarc->dkim( domain => $signature->domain, result => $signature->result );
-      dbg("DKIM result for domain " . $signature->domain . ": " . $signature->result);
-    }
-  } else {
-    if (ref($pms->{dkim_verifier})) {
-      $dmarc->dkim($pms->{dkim_verifier});
-    } else {
-      # No DKIM signature/verifier available; record an explicit "none"
-      # result so save_aggregate() doesn't choke on an unset dkim field.
-      $dmarc->dkim([{ domain => '', result => 'none' }]);
-    }
+  my @signatures;
+  if (defined $suppl_attrib && ref $suppl_attrib->{dkim_signatures}) {
+    @signatures = @{$suppl_attrib->{dkim_signatures}};
+  } elsif (ref($pms->{dkim_verifier})) {
+    @signatures = $pms->{dkim_verifier}->signatures;
   }
+  my @dkim;
+  foreach my $signature (@signatures) {
+    my($domain, $dkim_result) = ($signature->domain, $signature->result);
+    # Mail::DMARC dies on a signature that has no domain or no result
+    next if !defined $domain || !defined $dkim_result ||
+            $signature->isa('Mail::DKIM::DkSignature');
+    $dkim_result = 'temperror'  if $dkim_result eq 'invalid';
+    push(@dkim, { domain => $domain, selector => $signature->selector,
+                  result => $dkim_result,
+                  human_result => $signature->result_detail });
+    dbg("DKIM result for domain $domain: $dkim_result");
+  }
+  # an explicit "none" result so save_aggregate() doesn't choke on an unset
+  # dkim field
+  $dmarc->dkim(@dkim ? \@dkim : [{ domain => '', result => 'none' }]);
 
   my $result;
   my $timeout = $pms->{conf}->{dmarc_timeout};
