@@ -292,8 +292,8 @@ if ( defined $opt{'dump'} ) {
   }
 
   my ( $dump_ok, $what ) = $opt{'plugin'} eq 'NeuralNetwork'
-    ? ( $spamtest->dump_neuralnetwork_db( $magic, $toks, $opt{'regexp'} ), 'NeuralNetwork' )
-    : ( $spamtest->dump_bayes_db( $magic, $toks, $opt{'regexp'} ), 'Bayes' );
+    ? ( scalar $spamtest->dump_neuralnetwork_db( $magic, $toks, $opt{'regexp'} ), 'NeuralNetwork' )
+    : ( scalar $spamtest->dump_bayes_db( $magic, $toks, $opt{'regexp'} ), 'Bayes' );
 
   if (!$dump_ok) {
     $spamtest->finish_learner();
