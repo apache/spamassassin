@@ -2449,6 +2449,8 @@ sub _walk_redirects {
       return if ++$pms->{redir_seed_count} > $conf->{max_redir_urls};
     }
 
+    # opened for the first request of the message
+    $self->initialise_url_redirector_cache($conf) if !$pms->{redir_cache_init}++;
     my $location = $self->_do_http($u, $rentry->{method}, $pms);
 
     if (defined $location) {
@@ -2522,8 +2524,6 @@ sub _check_redir {
   my $owner = $conf->{eval_plugins}->{'redir_url'};
   $self = $owner if $owner;
 
-  $self->initialise_url_redirector_cache($conf);
-
   # The UA is built lazily inside _do_http and cached on $pms. No upfront
   # construction here -- a message with only embedded-URI matches and no
   # HTTP-eligible URIs will not create a UA at all.
@@ -2540,7 +2540,8 @@ sub _check_redir {
     $self->_walk_redirects($uri, $info, $pms, 0, {});
   }
 
-  if ($self->{dbh} && $conf->{url_redirector_cache_autoclean}
+  if ($pms->{redir_cache_init} && $self->{dbh}
+      && $conf->{url_redirector_cache_autoclean}
       && rand() < 1/$conf->{url_redirector_cache_autoclean})
   {
     dbg("cleaning stale cache entries");
