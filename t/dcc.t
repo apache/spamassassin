@@ -10,7 +10,7 @@ plan skip_all => "Tests don't work on windows" if $RUNNING_ON_WINDOWS;
 plan skip_all => "Net tests disabled" unless conf_bool('run_net_tests');
 plan skip_all => "DCC tests disabled" unless conf_bool('run_dcc_tests');
 plan skip_all => "DCC executable not found in path" unless HAS_DCC;
-plan tests => 12;
+plan tests => 14;
 
 diag('Note: Failure may not be an SpamAssassin bug, as DCC tests can fail due to problems with the DCC servers.');
 
@@ -52,3 +52,19 @@ ok_all_patterns();
 ok sarun ("-t < data/spam/gtubedcc_crlf.eml 2>&1", \&patterns_run_cb);
 ok_all_patterns();
 
+# check_dcc_reputation_range() rules wait for an answer of dccifd that is late
+use Socket;
+socketpair(my $dccifd, my $sock, AF_UNIX, SOCK_STREAM, PF_UNSPEC) or die;
+my $sa = create_saobj({ dont_copy_prefs => 1 });
+$sa->init(0);
+my ($dcc) = grep { ref $_ eq 'Mail::SpamAssassin::Plugin::DCC' }
+  $sa->{plugins}->get_loaded_plugins_list();
+my $pms = Mail::SpamAssassin::PerMsgStatus->new($sa, $sa->parse("Subject: x\n\nx\n"));
+$pms->{dcc_sock} = $sock;
+$pms->{dcc_range_callbacks} = [ [undef, 99, 100, 'DCC_REPUT'] ];
+$dcc->check_tick({ permsgstatus => $pms });
+is(scalar @{$pms->{dcc_range_callbacks}}, 1, 'rule waits for dccifd');
+syswrite($dccifd, "A\nA\nX-DCC-x-Metrics: host 1; bulk Body=many rep=99%\n\n");
+close $dccifd;
+$dcc->check_tick({ permsgstatus => $pms });
+is(scalar @{$pms->{dcc_range_callbacks}}, 0, 'rule is done after the answer');

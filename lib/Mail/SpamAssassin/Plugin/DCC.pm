@@ -648,8 +648,8 @@ sub check_tick {
 
   my $pms = $opts->{permsgstatus};
 
-  # Finish callbacks
-  if ($pms->{dcc_range_callbacks}) {
+  # Finish callbacks, unless dccifd has not answered yet
+  if ($pms->{dcc_range_callbacks} && !$pms->{dcc_sock}) {
     while (@{$pms->{dcc_range_callbacks}}) {
       my $cb_args = shift @{$pms->{dcc_range_callbacks}};
       $self->check_dcc_reputation_range($pms, @$cb_args);
