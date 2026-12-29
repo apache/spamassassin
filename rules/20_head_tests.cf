@@ -581,6 +581,19 @@ header HEAD_LONG                eval:check_msg_parse_flags('truncated_header')
 describe HEAD_LONG              Message headers are very long
 tflags HEAD_LONG                userconf
 
+# The end of a long header or header field is cut off.  Rules then do not
+# see an address or a text there.
+header __HEADER_CUT             eval:check_msg_parse_flags('truncated_header')
+header __FROM_LONG              From:raw =~ /^.{8000}/s
+header __REPLYTO_LONG           Reply-To:raw =~ /^.{8000}/s
+header __SUBJECT_LONG           Subject:raw =~ /^.{8000}/s
+meta HEADER_FIELD_LONG          __HEADER_CUT && (__FROM_LONG || __REPLYTO_LONG || __SUBJECT_LONG)
+describe HEADER_FIELD_LONG      From, Reply-To or Subject too long
+# 46,000 characters: ALL can end there when the next field is long
+header __HEADER_TOTAL_LONG      ALL =~ /^(?:.{9200}){5}/s
+meta HEADER_TOTAL_LONG          __HEADER_CUT && __HEADER_TOTAL_LONG
+describe HEADER_TOTAL_LONG      Message header too long
+
 header MISSING_HB_SEP		eval:check_msg_parse_flags('missing_head_body_separator')
 describe MISSING_HB_SEP		Missing blank line between message header and body
 tflags MISSING_HB_SEP		userconf
