@@ -135,6 +135,7 @@ our @OPTIONAL_MODULES = (
 {
   module => 'Mail::SPF',
   version => 0,
+  recommended_min_version => '3.20261105',
   desc => 'Used to check DNS Sender Policy Framework (SPF) records to fight email
   address forgery and make it easier to identify spams.',
 },
