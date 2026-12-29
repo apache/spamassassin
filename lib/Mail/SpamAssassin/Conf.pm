@@ -4675,7 +4675,8 @@ Total extracted-bytes budget across the handler chain for one message.
 =item handler_time_limit n              (default: 10)
 
 Per-invocation timeout, in seconds, for a single handler running on a single
-part.
+part.  A message with a part that reaches it gets the C<HANDLER_TIME_EXCEEDED>
+rule.
 
 =item handler_max_time n                (default: 30)
 

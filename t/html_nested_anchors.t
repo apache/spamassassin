@@ -53,7 +53,7 @@ my @tests = (
     },
 );
 
-plan tests => scalar @tests;
+plan tests => scalar(@tests) + 8;
 
 foreach my $test (@tests) {
     my $html = $test->{html};
@@ -65,3 +65,19 @@ foreach my $test (@tests) {
     is_deeply($uris, $test->{uris}, "URI details match for HTML: $html");
 
 }
+
+# HTML::Parser parses the rest of the text again for each of these start tags
+# that has no end tag.  Only the first ten keep their name.
+foreach my $tag (qw(title style script)) {
+    my $text = Mail::SpamAssassin::HTML::limit_unclosed_tags(
+        "<$tag>a</$tag>" x 20 . "<$tag>b" x 20 . "</$tag");
+    is(() = $text =~ /<$tag>a/g, 20, "closed $tag tags stay");
+    is(() = $text =~ /<$tag>b/g, 10, "unclosed $tag tags are limited");
+}
+is(Mail::SpamAssassin::HTML::limit_unclosed_tags("<style>" x 10 . "<style-x><style onload=a>"),
+   "<style>" x 10 . "<style-x><style- onload=a>", "attributes stay");
+
+# the parser gets the limited text
+my $html = Mail::SpamAssassin::HTML->new(0, 1);
+$html->parse("<title>x" x 20);
+is(scalar @{$html->{title}}, 10, "titles are limited");

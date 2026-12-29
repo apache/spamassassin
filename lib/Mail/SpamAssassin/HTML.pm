@@ -363,7 +363,7 @@ sub parse {
       $err =~ s/\s+/ /gs; $err =~ s/(.*) at .*/$1/s;
       info("message: HTML::Parser warning: $err");
     };
-    $self->SUPER::parse($text);
+    $self->SUPER::parse(limit_unclosed_tags($text));
   };
 
   # bug 7437: deal gracefully with HTML::Parser misbehavior on unclosed <style> and <script> tags
@@ -374,6 +374,22 @@ sub parse {
   $self->SUPER::eof;
 
   return $self->{text};
+}
+
+# After <title>, <style> or <script>, HTML::Parser searches for the end tag.
+# When there is none, eof() parses the text behind the tag again.  It does so
+# for each such tag.  Rename these tags after the first ten, <title> to
+# <title->, so that they are ordinary tags and keep their attributes.
+sub limit_unclosed_tags {
+  my ($text) = @_;
+  for my $tag (qw(title style script)) {
+    my $end = $text =~ m{^.*</$tag[ \t\r\n\x0b\f]*>}siaa ? $+[0] : 0;
+    my $rest = substr($text, $end);
+    my $n = 0;
+    $rest =~ s/(<$tag)(?![\w:.-])/$n++ < 10 ? $1 : "$1-"/giaae;
+    substr($text, $end) = $rest  if $n > 10;
+  }
+  return $text;
 }
 
 sub html_tag {

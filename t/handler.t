@@ -3,7 +3,7 @@
 use lib '.'; use lib 't';
 use SATest; sa_t_init("handler");
 
-use Test::More tests => 5;
+use Test::More tests => 8;
 
 # ---------------------------------------------------------------------------
 # Exercise the MIME-part handler framework end-to-end:
@@ -47,3 +47,26 @@ tstlocalrules ('
 
 ok (sarun ("-L -t < data/nice/handler_textplain", \&patterns_run_cb));
 ok_all_patterns();
+
+my $sa = create_saobj({ dont_copy_prefs => 1 });
+
+# HANDLER_TIME_EXCEEDED is for a single handler that reaches its limit too,
+# also when a timer in the handler ends first
+{
+  package SlowHandler;
+  sub handle {
+    my ($self, $node) = @_;
+    return if !$node->{sleep};
+    return sleep $node->{sleep} if !$node->{limit};
+    Mail::SpamAssassin::Timeout->new({secs => $node->{limit}})
+      ->run(sub { sleep $node->{sleep} });
+    return;
+  }
+}
+foreach my $case ([0, 0, 0], [2, 0, 1], [2, 1, 1]) {
+  my ($sleep, $limit, $exceeded) = @$case;
+  my $msg = $sa->parse("Subject: x\n\nx\n");
+  $msg->_invoke_handler([bless({}, 'SlowHandler'), 'handle'],
+    {type => 'x/y', sleep => $sleep, limit => $limit}, {part_secs => 1, secs_left => 30});
+  is($msg->{handler_time_exceeded} ? 1 : 0, $exceeded, "handler of $sleep s with a timer of $limit s");
+}

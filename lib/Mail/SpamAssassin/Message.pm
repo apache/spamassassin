@@ -1540,9 +1540,13 @@ sub _invoke_handler {
       or dbg("handler: %s->%s died on %s: %s",
              ref $obj, $method, $node->{type}, $@);
   });
-  $ctx->{secs_left} -= Time::HiRes::time() - $start;
-  dbg("handler: %s->%s timed out on %s", ref $obj, $method, $node->{type})
-    if $t->timed_out;
+  my $used = Time::HiRes::time() - $start;
+  $ctx->{secs_left} -= $used;
+  # a helper program of the handler can have the same limit and end first
+  if ($t->timed_out || $used >= $ctx->{part_secs}) {
+    dbg("handler: %s->%s timed out on %s", ref $obj, $method, $node->{type});
+    $self->{handler_time_exceeded} = 1;
+  }
   return $parts;
 }
 

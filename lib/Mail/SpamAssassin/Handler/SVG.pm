@@ -80,6 +80,7 @@ use re 'taint';
 
 use HTML::Parser ();
 use Mail::SpamAssassin::Handler;
+use Mail::SpamAssassin::HTML;
 use Mail::SpamAssassin::Constants qw(RULENAME_RE IS_RULENAME);
 use Mail::SpamAssassin::Logger qw(dbg info would_log);
 use Mail::SpamAssassin::Util qw(compile_regexp untaint_var);
@@ -273,7 +274,7 @@ sub _parse_svg {
       $err =~ s/\s+/ /gs; $err =~ s/(.*) at .*/$1/s;
       info("svg: HTML::Parser warning: $err");
     };
-    $p->parse($data);
+    $p->parse(Mail::SpamAssassin::HTML::limit_unclosed_tags($data));
     # bug 7437: close any unclosed <script> so trailing text is not lost
     $p->parse("</script>") while $in_script > 0;
     $p->eof();
