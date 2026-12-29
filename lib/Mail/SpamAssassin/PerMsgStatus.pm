@@ -3053,8 +3053,11 @@ sub add_uri_detail_list {
   $udl->{$uri}->{domains}->{$_} = 1 foreach keys %domains;
   $udl->{$uri}->{hosts}->{$_} = $hosts{$_} foreach keys %hosts;
 
-  # Types
+  # Types. A URI that is also there as a link is not "unlinked".
+  my $linked = !$types->{unlinked} ||
+    ($udl->{$uri}->{types} && !$udl->{$uri}->{types}->{unlinked});
   $udl->{$uri}->{types}->{$_} = 1 foreach keys %$types;
+  delete $udl->{$uri}->{types}->{unlinked} if $linked;
 
   # Invalidate uri_list cache
   delete $self->{uri_list};

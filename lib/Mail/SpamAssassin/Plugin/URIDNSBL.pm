@@ -448,6 +448,7 @@ sub check_dnsbl {
   # 3: !a_empty
   # 4: parsed
   # 5: a_empty
+  # 6: DKIM domains and names in the text that mail readers do not link
   my %huris = %{$uris};
   foreach my $uri (keys %huris) {
     my $info = $huris{$uri};
@@ -478,8 +479,11 @@ sub check_dnsbl {
     elsif ($info->{types}->{img}) {
       $entry = 2;
     }
-    elsif ($info->{types}->{parsed} && (keys %{$info->{types}} == 1)) {
-      $entry = 4;
+    elsif ($info->{types}->{domainkeys}) {
+      $entry = 6;
+    }
+    elsif (!grep { !/^(?:parsed|schemeless|unlinked)\z/ } keys %{$info->{types}}) {
+      $entry = $info->{types}->{unlinked} ? 6 : 4;
     }
 
     # take the usable domains and add them to the ordered list

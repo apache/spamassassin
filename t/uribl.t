@@ -9,7 +9,7 @@ plan skip_all => "Can't use Net::DNS Safely"   unless can_use_net_dns_safely();
 
 # run many times to catch some random natured failures
 my $iterations = 5;
-plan tests => 10 * $iterations;
+plan tests => 10 * $iterations + 2;
 
 # ---------------------------------------------------------------------------
 
@@ -77,3 +77,19 @@ for (1 .. $iterations) {
   ok_all_patterns();
 }
 
+# With more names than uridnsbl_max_domains, links are looked up before DKIM
+# domains and file names in the text
+my $sa = create_saobj({ dont_copy_prefs => 1, local_tests_only => 0,
+  post_config_text => "dns_available yes\nparse_dkim_uris 1\nclear_uridnsbl_skip_domain\n" });
+$sa->init(0);
+my $msg = join('', map { "DKIM-Signature: v=1; d=signer$_.com; b=x\n" } 1..25) .
+  "Content-Type: text/html\n\n<table background='http://image.example.com/'></table>\n" .
+  join(' ', map { "script$_.pl" } 1..100) . " http://link.example.org link.example.org\n";
+my $hosts = {};
+{
+  no warnings qw(redefine once);
+  *Mail::SpamAssassin::Plugin::URIDNSBL::query_hosts_or_domains = sub { $hosts = $_[2] };
+}
+$sa->check($sa->parse($msg));
+ok(exists $hosts->{'link.example.org'}, 'link in the text is looked up');
+ok(exists $hosts->{'image.example.com'}, 'link of a table is looked up');
