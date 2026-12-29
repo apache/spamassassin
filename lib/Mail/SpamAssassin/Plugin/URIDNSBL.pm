@@ -1018,8 +1018,8 @@ sub complete_ns_lookup {
         }
       }
       else {
-        if (!$seen_lookups->{"A:$nsmatch"}) {
-          $seen_lookups->{"A:$nsmatch"} = 1;
+        if (!$seen_lookups->{"NSA:$nsmatch"}) {
+          $seen_lookups->{"NSA:$nsmatch"} = 1;
           $self->lookup_a_record($pms, $nsmatch, [keys %$nsreviprules],
                                  MAX_URIDNSBL_NS_ADDRESSES);
         }

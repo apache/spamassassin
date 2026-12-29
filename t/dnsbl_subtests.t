@@ -22,7 +22,7 @@ use constant HAS_NET_DNS_STOP_SERVER => eval { Net::DNS::Nameserver->can('stop_s
 use constant HAS_BAD_WINDOWS_NET_DNS => $RUNNING_ON_WINDOWS && HAS_NET_DNS_START_SERVER;
 plan skip_all => "Net::DNS::Nameserver in unavailable on this system" unless (HAS_NET_DNS_NAMESERVER);
 plan skip_all => "Tests don't work on Windows with recent versions of Net::DNS" if (HAS_BAD_WINDOWS_NET_DNS);
-plan  tests => 46;
+plan  tests => 48;
 
 use Mail::SpamAssassin;
 
@@ -151,6 +151,15 @@ my $local_conf = <<"EOD";
 
   urirhssub  X_URIBL_Y_255B $z2  A  0.0.0.255/0.0.0.255
   body       X_URIBL_Y_255B eval:check_uridnsbl('X_URIBL_Y_255B')
+
+# address of a name server, address of a link's host
+  dns_query_restriction allow dbltestns.com
+  uridnssub  X_URIBL_Y_NSIP $z  A  127.0.1.255
+  body       X_URIBL_Y_NSIP eval:check_uridnsbl('X_URIBL_Y_NSIP')
+
+  uridnssub  X_URIBL_Y_AIP  $z  A  127.0.1.255
+  body       X_URIBL_Y_AIP  eval:check_uridnsbl('X_URIBL_Y_AIP')
+  tflags     X_URIBL_Y_AIP  a
 EOD
 
 my(@testzone) = map { chomp; s/[ \t]+//; $_ } split(/^/, <<"EOD");
@@ -180,6 +189,9 @@ my(@testzone) = map { chomp; s/[ \t]+//; $_ } split(/^/, <<"EOD");
   ns.$z2           3600 IN A    127.0.0.1
   ns.$z2           3600 IN AAAA ::1
   dbltest.com.$z2  3600 IN A    127.0.1.2
+
+  dbltestns.com    3600 IN NS   ns.dbltestns.com
+  ns.dbltestns.com 3600 IN A    140.211.11.130
 EOD
 
 # ---------------------------------------------------------------------------
@@ -366,6 +378,11 @@ test_samples(
   [qw( http://DBLtest.COM/ http://dbltestFF.CoM/ http://140.211.11.130/ )]);
 # X_URIBL_Y_FFD no longer hits intentionally (not in the 127.0.0.0/8 range),
 # see Bug 6803
+
+# a name server that is also the host of a link
+test_samples(
+  [q{ X_URIBL_Y_NSIP X_URIBL_Y_AIP / }],
+  [qw( http://dbltestns.com/ http://ns.dbltestns.com/ )]);
 
 if (HAS_NET_DNS_STOP_SERVER) {
   if ($ns) {
