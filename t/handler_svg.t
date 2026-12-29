@@ -18,7 +18,7 @@ use Test::More;
 #
 # The handler is pure Perl (no external binary), so this test runs everywhere.
 
-plan tests => 7;
+plan tests => 8;
 
 tstpre ("
   loadhandler Mail::SpamAssassin::Handler::SVG
@@ -62,3 +62,8 @@ tstlocalrules ('
 
 ok (sarun ("-L -t < data/nice/handler_svg", \&patterns_run_cb));
 ok_all_patterns();
+
+require Mail::SpamAssassin::Handler::SVG;
+my (undef, $script) = Mail::SpamAssassin::Handler::SVG->_parse_svg(
+  '<svg onload="a()" onload="b()" onload="c()"/>');
+is (scalar @$script, 1, 'a repeated attribute is used once');

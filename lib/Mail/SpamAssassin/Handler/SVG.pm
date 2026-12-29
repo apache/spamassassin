@@ -224,7 +224,9 @@ sub _parse_svg {
       $in_script++ if $lc eq 'script';
       $graphics_count++ if $graphics_tags{$lc};
 
-      for my $an (@$attrseq) {
+      # a repeated attribute has one value, but is listed each time
+      my %seen;
+      for my $an (grep { !$seen{$_}++ } @$attrseq) {
         my $av = $attr->{$an};
         next unless defined $av;
         if ($an =~ /^on/i) {
