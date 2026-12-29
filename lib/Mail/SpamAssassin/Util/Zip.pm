@@ -141,10 +141,7 @@ sub membersMatching {
 
 sub _read_zip {
   my ($dataref) = @_;
-  # read the archive straight from the in-memory scalar: an in-core filehandle
-  # (open ..., \$scalar) does what IO::String did, without the CPAN dependency.
-  open(my $fh, '<', $dataref) or return;
-  binmode $fh;
+  my $fh = Mail::SpamAssassin::Util::Zip::Handle->new($dataref);
   my $old_handler = Archive::Zip::setErrorHandler(\&_zip_error);
   my $zip = Archive::Zip->new();
   my $status = $zip->readFromFileHandle($fh);
@@ -216,6 +213,38 @@ sub _zip_error {
   my ($msg) = @_;
   chomp $msg;
   dbg("zip: $msg");
+}
+
+# A read-only file handle on data in memory, for Archive::Zip.  It opens a real
+# handle again for its members, which copies the data of an in-memory one.
+package Mail::SpamAssassin::Util::Zip::Handle;
+
+sub new {
+  my ($class, $dataref) = @_;
+  return bless { data => $dataref, pos => 0 }, $class;
+}
+
+sub opened { 1 }
+sub binmode { 1 }
+sub clearerr { 0 }
+sub close { 1 }
+sub tell { $_[0]->{pos} }
+
+sub seek {
+  my ($self, $offset, $whence) = @_;
+  $offset += $self->{pos} if $whence == 1;
+  $offset += length(${$self->{data}}) if $whence == 2;
+  return 0 if $offset < 0;
+  $self->{pos} = $offset;
+  return 1;
+}
+
+sub read {
+  my ($self, undef, $length) = @_;
+  $_[1] = $self->{pos} < length(${$self->{data}})
+          ? substr(${$self->{data}}, $self->{pos}, $length) : '';
+  $self->{pos} += length($_[1]);
+  return length($_[1]);
 }
 
 1;
