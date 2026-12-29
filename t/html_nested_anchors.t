@@ -29,6 +29,28 @@ my @tests = (
             },
         }
     },
+    {
+        html => '<a href="#one">foo&nbsp;bar</a>',
+        uris => {
+            '#one' => {
+                types       => { 'a' => 1 },
+                anchor_text => ['foo bar'],
+            },
+        }
+    },
+    {
+        html => ('<a href="#one">' x 10) . '<a href="#two">foo</a>',
+        uris => {
+            '#one' => {
+                types       => { 'a' => 1 },
+                anchor_text => ['', ('foo') x 9],
+            },
+            '#two' => {
+                types       => { 'a' => 1 },
+                anchor_text => ['foo'],
+            },
+        }
+    },
 );
 
 plan tests => scalar @tests;

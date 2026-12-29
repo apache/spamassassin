@@ -1120,7 +1120,8 @@ sub html_tests {
     push(@{$self->{uri}->{$uri}->{anchor_text}}, '');
     push(@{$self->{anchor}}, '');
     # keep track of nested anchors (max depth 10)
-    push(@{$self->{anchor_refs}}, \($self->{uri}->{$uri}->{anchor_text}->[-1])) if @{$self->{anchor_refs}} < 10;
+    shift(@{$self->{anchor_refs}}) if @{$self->{anchor_refs}} >= 10;
+    push(@{$self->{anchor_refs}}, \($self->{uri}->{$uri}->{anchor_text}->[-1]));
   }
   if ($tag eq "title") {
     $self->{title_index}++;
@@ -1214,22 +1215,23 @@ sub html_text {
     return;
   }
 
+  # treat NBSP as a space, except in the rendered text
+  my $nbsp = $self->{SA_character_semantics_input} && !$self->{SA_encode_results}
+    ? "\xa0" : "\xc2\xa0";
+  (my $plain = $text) =~ s/$nbsp/ /g;
+
   # text that is part of body and also stored separately
   if (exists $self->{inside}{a} && $self->{inside}{a} > 0) {
-    $$_ .= $text for (@{$self->{anchor_refs}});
-    $self->{anchor}->[-1] .= $text;
+    $$_ .= $plain for (@{$self->{anchor_refs}});
+    $self->{anchor}->[-1] .= $plain;
   }
   if (exists $self->{inside}{title} && $self->{inside}{title} > 0) {
-    $self->{title}->[$self->{title_index}] .= $text;
+    $self->{title}->[$self->{title_index}] .= $plain;
   }
 
   my $invisible_for_bayes = 0;
 
-  # NBSP:  UTF-8: C2 A0, ISO-8859-*: A0
-  # Bug 7374 - regex recursion limit exceeded
-  #if ($text !~ /^(?:[ \t\n\r\f\x0b]|\xc2\xa0)*\z/s) {
-  # .. alternative way, remove from string and see if there's anything left
-  if (do {(my $tmp = $text) =~ s/(?:[ \t\n\r\f\x0b]|\xc2\xa0)//gs; length($tmp)}) {
+  if ($plain =~ /[^ \t\n\r\f\x0b]/) {
     $invisible_for_bayes = $self->html_font_invisible($text);
   }
 
