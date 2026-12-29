@@ -198,9 +198,9 @@ sub check_illegal_chars {
   # (non-ASCII + C0 controls except TAB, NL, CR)
   my $illegal = $str =~ tr/\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\xff//;
 
-  # bare CR or LF are illegal; only \r\n (or bare \n from mbox) followed by whitespace is valid folding
-  (my $str_nofold = $str) =~ s/\r?\n[ \t]//g;
-  $illegal += $str_nofold =~ tr/\x0a\x0d//;
+  # bare CR is illegal; a newline is always a folded line or the end of a field
+  (my $str_nonl = $str) =~ s/\r?\n//g;
+  $illegal += $str_nonl =~ tr/\x0d//;
 
   # minor exemptions for Subject
   if ($illegal > 0 && lc $header eq "subject:raw") {

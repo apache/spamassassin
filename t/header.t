@@ -2,7 +2,7 @@
 
 use lib '.'; use lib 't';
 use SATest; sa_t_init("header");
-use Test::More tests => 40;
+use Test::More tests => 42;
 
 # ---------------------------------------------------------------------------
 
@@ -164,5 +164,15 @@ ok (!defined $msg->get_header('X-Spam-Relays-Trusted') && defined $msg->get_head
 $msg->delete_header('X-Spam-.*');
 ok (!defined $msg->get_header('X-Spam-Relays-Untrusted') && !defined $msg->get_header('X-Spam-Status'));
 $msg->finish();
+
+# the line end of a field is not an illegal character
+foreach (["h\xe8llo", 0], ["h\xe8ll\xf2", 1]) {
+  my ($subject, $hit) = @$_;
+  $msg = $sa->parse("Subject: $subject\n\nbody\n");
+  my $status = $sa->check($msg);
+  is ($status->get_names_of_tests_hit() =~ /\bSUBJ_ILLEGAL_CHARS\b/ ? 1 : 0, $hit);
+  $status->finish();
+  $msg->finish();
+}
 $sa->finish();
 
