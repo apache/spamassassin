@@ -1,6 +1,9 @@
 Note for Users Upgrading to SpamAssassin 4.0.4
 ----------------------------------------------
 
+- Mail::SPF 3.20261105 or later is now recommended, because it has
+  security fixes. SPF checks still work with an earlier version.
+
 - With user preferences in SQL, spamd now scans with the global settings
   when the preferences cannot be read, as documented for
   user_scores_fallback_to_global. That setting is on by default, but it
