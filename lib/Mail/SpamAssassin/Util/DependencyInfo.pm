@@ -330,6 +330,7 @@ our @OPTIONAL_MODULES = (
 {
   module => 'Mail::DMARC',
   version => 0,
+  recommended_min_version => '2.20261230',
   desc => 'Mail::DMARC is used by the optional DMARC plugin.',
 },
 {
