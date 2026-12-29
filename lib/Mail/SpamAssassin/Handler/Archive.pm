@@ -261,10 +261,11 @@ sub handle_zip {
       log_dbg("byte budget used up, not extracting zip member $name");
       last;
     }
-    my ($content, $produced) =
+    my ($content, $used) =
       Mail::SpamAssassin::Util::Zip::member_contents($member, $limit);
+    # the framework counts the content
+    $self->spend_bytes($pms, $used - length($content // ''));
     if (!defined $content) {
-      $self->spend_bytes($pms, $produced);
       log_dbg("zip member $name skipped: encrypted, unreadable or over budget");
     } elsif (length $content) {
       log_dbg("extracted zip member: $name (".length($content)." bytes)");

@@ -25,7 +25,7 @@ Mail::SpamAssassin::Util::Zip - read zip archives within a size limit
 
   my $zip = Mail::SpamAssassin::Util::Zip::open_zip(\$data) or return;
   foreach my $member ($zip->members()) {
-    my ($content, $produced) =
+    my ($content, $used) =
       Mail::SpamAssassin::Util::Zip::member_contents($member, $limit);
   }
 
@@ -142,9 +142,13 @@ sub membersMatching {
 sub _read_zip {
   my ($dataref) = @_;
   my $fh = Mail::SpamAssassin::Util::Zip::Handle->new($dataref);
+  # Many folder entries can share one long header, which is read for each.  The
+  # search for the end record reads up to about 1 MB.  Other data is read once.
+  $fh->{left} = length($$dataref) + 2_000_000;
   my $old_handler = Archive::Zip::setErrorHandler(\&_zip_error);
   my $zip = Archive::Zip->new();
   my $status = $zip->readFromFileHandle($fh);
+  delete $fh->{left};
   Archive::Zip::setErrorHandler($old_handler);
   return unless $status == Archive::Zip::AZ_OK();
   return $zip;
@@ -175,9 +179,9 @@ sub header_count {
 
 Uncompresses the L<Archive::Zip::Member> C<$member>.  Returns the data, or undef
 if the member is encrypted or a directory, cannot be read, or uncompresses to
-more than C<$limit> bytes; and as a second value the number of bytes
-uncompressed, which callers should count against their limits whether or not the
-data is returned.
+more than C<$limit> bytes; and as a second value the number of bytes read, at
+least 1 KB, or uncompressed, whichever is larger.  Callers should count it
+against their limits whether or not the data is returned.
 
 =back
 
@@ -193,8 +197,10 @@ sub member_contents {
                  Archive::Zip::COMPRESSION_STORED());
   my $status = $member->rewindData();
   my $data = '';
+  my $read = CHUNK_SIZE;
   while ($status == Archive::Zip::AZ_OK()) {
     (my $chunk, $status) = $member->readChunk(CHUNK_SIZE);
+    $read += CHUNK_SIZE if $status == Archive::Zip::AZ_OK();
     $data .= $$chunk if $status == Archive::Zip::AZ_OK()
                      || $status == Archive::Zip::AZ_STREAM_END();
     last if length($data) > $limit;
@@ -203,10 +209,13 @@ sub member_contents {
   $member->desiredCompressionMethod($method);
   Archive::Zip::setErrorHandler($old_handler);
 
-  my $produced = length($data);
-  return (undef, $produced) if $produced > $limit
-                            || $status != Archive::Zip::AZ_STREAM_END();
-  return ($data, $produced);
+  # Data can uncompress to less than its size, even to nothing.  The declared
+  # sizes do not tell what was read: a data descriptor can change them.
+  $read += length($member->localExtraField());
+  my $used = length($data) > $read ? length($data) : $read;
+  return (undef, $used) if length($data) > $limit
+                        || $status != Archive::Zip::AZ_STREAM_END();
+  return ($data, $used);
 }
 
 sub _zip_error {
@@ -217,6 +226,7 @@ sub _zip_error {
 
 # A read-only file handle on data in memory, for Archive::Zip.  It opens a real
 # handle again for its members, which copies the data of an in-memory one.
+# {left}, if set, is the number of bytes that may still be read.
 package Mail::SpamAssassin::Util::Zip::Handle;
 
 sub new {
@@ -241,9 +251,10 @@ sub seek {
 
 sub read {
   my ($self, undef, $length) = @_;
-  $_[1] = $self->{pos} < length(${$self->{data}})
+  $_[1] = $self->{pos} < length(${$self->{data}}) && ($self->{left} // 1) > 0
           ? substr(${$self->{data}}, $self->{pos}, $length) : '';
   $self->{pos} += length($_[1]);
+  $self->{left} -= length($_[1]) if defined $self->{left};
   return length($_[1]);
 }
 

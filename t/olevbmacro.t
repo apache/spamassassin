@@ -7,7 +7,7 @@ use constant HAS_ARCHIVE_ZIP => eval { require Archive::Zip; Archive::Zip->VERSI
 
 use Test::More;
 plan skip_all => 'Need Archive::Zip 1.34 or later for this test' unless HAS_ARCHIVE_ZIP;
-plan tests => 14;
+plan tests => 16;
 
 tstlocalrules (q{
   loadplugin Mail::SpamAssassin::Plugin::OLEVBMacro
@@ -122,3 +122,28 @@ AgACAHUAAABnAAAAAAA=
 });
 sarun ("-L -t < $workdir/mail.txt", \&patterns_run_cb);
 ok_all_patterns();
+
+# many entries can share one header and its data, which count for each of them
+require Mail::SpamAssassin::Util::Zip;
+sub shared_zip {
+  my ($name, $extra, $data, $count) = @_;
+  my $head = pack('v5V3v', 20, 0, 8, 0, 0x5c21, 0, length($data),
+                  $data ? 1 : 0, length($name));
+  my $file = "PK\3\4$head" . pack('v', length($extra)) . "$name$extra$data";
+  my $dir = ("PK\1\2" . pack('v', 20) . $head . pack('v4V2', (0) x 6) . $name)
+            x $count;
+  return $file . $dir . "PK\5\6"
+    . pack('v4V2v', 0, 0, $count, $count, length($dir), length($file), 0);
+}
+
+# data that uncompresses to nothing
+my $data = "\0\0\0\xff\xff" x 1000 . "\3\0";
+my $zipdata = shared_zip('a', '', $data, 1);
+my ($member) = Mail::SpamAssassin::Util::Zip::open_zip(\$zipdata)->members();
+cmp_ok ((Mail::SpamAssassin::Util::Zip::member_contents($member, 1e6))[1], '>=',
+  length($data), 'bytes read are counted');
+
+# folders with a long header
+$zipdata = shared_zip('d/', pack('v2', 0x9999, 65531) . "\0" x 65531, '', 1000);
+ok (!Mail::SpamAssassin::Util::Zip::open_zip(\$zipdata),
+  'bytes read to open a zip file are limited');
