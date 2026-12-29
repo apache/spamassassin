@@ -845,8 +845,8 @@ sub _check_macrotype_doc {
     }
   }
 
-  # Look for a member named [Content_Types].xml and do checks
-  if (my $ctypesxml = $zip->memberNamed('[Content_Types].xml')) {
+  # Look for members named [Content_Types].xml and do checks
+  foreach my $ctypesxml ($zip->membersMatching('^\[Content_Types\]\.xml$')) {
     dbg('Found [Content_Types].xml file');
     $is_doc = 1;
     if (!$pms->{olemacro_exists}) {

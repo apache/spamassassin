@@ -70,7 +70,7 @@ With C<$max_headers>, no more Archive::Zip member objects than that are made.
 Data with more zip headers is not read: see C<header_count>.
 
 The object's C<members>, C<memberNamed> and C<membersMatching> methods work as
-those of L<Archive::Zip> do, over all the archives read, in order.
+those of L<Archive::Zip> do, over all the archives read, the last one first.
 
 =cut
 
@@ -90,30 +90,47 @@ sub open_zip {
   # disk numbers, entry counts, the central directory's size and offset, and a
   # comment.  Read the data up to each such record that declares entries and
   # follows a central directory, leaving out the comment, which may itself
-  # contain a signature, and skipping records inside an archive already read.
-  my @archives;
-  my ($start, $pos, $tries) = (0, 0, 0);
-  while ($tries < MAX_ARCHIVES
+  # contain a signature or another archive.
+  my @ends;
+  my $pos = 0;
+  while (@ends < MAX_ARCHIVES
          && ($pos = index($$dataref, "PK\x05\x06", $pos)) >= 0) {
     my $sig = $pos;
     $pos += 4;
-    next if $sig < $start || $sig + 22 > length($$dataref);
-    my ($entries, $cd_size) = unpack('vV', substr($$dataref, $sig + 10, 6));
-    next unless $entries && $cd_size <= $sig
+    next if $sig + 22 > length($$dataref);
+    my ($entries, $cd_size, $cd_offset) =
+      unpack('vVV', substr($$dataref, $sig + 10, 10));
+    next unless $entries && $cd_size >= 46 && $cd_size <= $sig
                 && substr($$dataref, $sig - $cd_size, 4) eq "PK\x01\x02";
-    $tries++;
-    my $prefix = substr($$dataref, 0, $sig + 20) . "\0\0";
-    my $zip = _read_zip(\$prefix) or next;
-    push @archives, $zip;
-    $start = $sig + 22 + unpack('v', substr($$dataref, $sig + 20, 2));
-    last if defined $room && ($room -= $zip->numberOfMembers()) < 0;
+    # offsets count from the start of the archive, or of the data if they were
+    # adjusted: see where the first entry is
+    my $start = $sig - $cd_size - $cd_offset;
+    my ($len, $offset) = unpack('x28vx12V', substr($$dataref, $sig - $cd_size, 46));
+    my $first = $start + $offset;
+    $start = 0 unless $start > 0 && $first + 30 + $len <= $sig
+                      && substr($$dataref, $first, 4) eq "PK\x03\x04"
+                      && substr($$dataref, $first + 26, 2) eq pack('v', $len)
+                      && substr($$dataref, $first + 30, $len)
+                         eq substr($$dataref, $sig - $cd_size + 46, $len);
+    push @ends, [$start, $sig];
   }
 
-  # the last archive, read from the whole data as Archive::Zip finds it
-  if ((!defined $room || $room >= 0)
-      && rindex($$dataref, "PK\x05\x06") >= $start) {
+  # Read the last archive first: most readers show that one.  An archive stored
+  # inside another one ends before it.
+  my @archives;
+  if (!@ends || rindex($$dataref, "PK\x05\x06") > $ends[-1]->[1]) {
+    # as Archive::Zip finds it in the whole data
     my $zip = _read_zip($dataref);
     push @archives, $zip if $zip;
+    $room -= $zip->numberOfMembers() if $zip && defined $room;
+  }
+  foreach my $end (reverse @ends) {
+    last if defined $room && $room < 0;
+    my ($start, $sig) = @$end;
+    my $part = substr($$dataref, $start, $sig + 20 - $start) . "\0\0";
+    my $zip = _read_zip(\$part) or next;
+    push @archives, $zip;
+    $room -= $zip->numberOfMembers() if defined $room;
   }
 
   return unless @archives;
