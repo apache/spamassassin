@@ -423,7 +423,7 @@ sub _check_spf {
 
     foreach my $spf_result (@{$scanner->{authres_parsed}{spf}}) {
       my $result = lc($spf_result->{result} || '');
-      next unless $result =~ /^(pass|neutral|(?:soft)?fail|(?:temp|perm)error|none)$/;
+      next unless $result =~ /^(pass|neutral|(?:hard|soft)?fail|(?:temp|perm)error|none)$/;
       $result = 'fail' if $result eq 'hardfail';  # RFC 5451 permits this
 
       # determine identity from smtp properties

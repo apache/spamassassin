@@ -404,8 +404,7 @@ sub parse_authres {
     die("ignored authserv: $authserv\n");
   }
 
-  # Detect "none" via raw header
-  if ($hdr =~ /;\s*none\b/i) {
+  if (!$ar->methods()) {
     die("method none\n");
   }
 

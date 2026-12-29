@@ -885,7 +885,8 @@ sub _check_dkim_from_authres {
 
   foreach my $dkim_result (@{$pms->{authres_parsed}{dkim}}) {
     my $result = lc($dkim_result->{result} || '');
-    next unless $result =~ /^(pass|fail|neutral|none|policy|temperror|permerror)$/;
+    # "none" means that the message was not signed
+    next unless $result =~ /^(pass|fail|neutral|policy|temperror|permerror)$/;
 
     my $props = $dkim_result->{properties}{header} || {};
     my $domain = $props->{d};

@@ -4,7 +4,7 @@ use lib '.'; use lib 't';
 use SATest; sa_t_init("authres");
 
 use Test::More;
-plan tests => 62;
+plan tests => 65;
 
 # ---------------------------------------------------------------------------
 
@@ -190,3 +190,39 @@ END
   sarun ("-L -t < $msg", \&patterns_run_cb);
   ok_all_patterns();
 }
+
+## hardfail, "none" in a comment, an unsigned message
+
+tstlocalrules("
+  header SPF_FAILED   eval:check_for_spf_fail()
+  full   DKIM_SIGNED  eval:check_dkim_signed()
+");
+tstprefs("
+  clear_internal_networks
+  clear_trusted_networks
+  internal_networks 212.17.35.15
+  trusted_networks 212.17.35.15
+");
+open(my $fh, '>', "$workdir/authres_none.eml") or die $!;
+print $fh <<'END';
+Authentication-Results: mx.example.net; spf=hardfail
+	smtp.mailfrom=example.com; dkim=none header.d=none
+Authentication-Results: mx.example.net; dmarc=fail (policy; none applied)
+	header.from=example.com
+Received: from mail.example.com (mail.example.com [141.154.95.22])
+	by mx.example.net (Postfix) with ESMTP id 830E5115158
+	for <user@example.net>; Tue, 15 May 2001 23:40:33 +0000
+From: user@example.com
+Subject: test
+Message-Id: <1@example.com>
+
+test
+END
+close($fh) or die $!;
+%patterns = (
+  q{ SPF_FAILED } => 'hardfail',
+  'authres: results: dkim=none dmarc=fail spf=hardfail' => 'comment',
+);
+%anti_patterns = (q{ DKIM_SIGNED } => 'not signed');
+sarun ("-D authres -L -t < $workdir/authres_none.eml 2>&1", \&patterns_run_cb);
+ok_all_patterns();
