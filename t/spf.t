@@ -11,7 +11,7 @@ plan skip_all => "Net tests disabled" unless conf_bool('run_net_tests');
 plan skip_all => "Need Mail::SPF" unless HAS_MAILSPF;
 plan skip_all => "Can't use Net::DNS Safely" unless can_use_net_dns_safely();
 
-plan tests => 74;
+plan tests => 76;
 
 # ---------------------------------------------------------------------------
 
@@ -519,3 +519,37 @@ tstprefs("
 sarun ("-t < data/nice/spf1", \&patterns_run_cb);
 ok_all_patterns();
 
+# Requests, also those for an included record, are freed after a check
+{
+  package FakeResolver;
+  sub errorstring { '' }
+  sub send {
+    my ($self, $domain, $type) = @_;
+    my $packet = Net::DNS::Packet->new($domain, $type);
+    my $spf = $domain =~ /^inc/ ? 'v=spf1 ip4:192.0.2.1 -all' : 'v=spf1 include:inc.example.com -all';
+    $packet->push(answer => Net::DNS::RR->new(name => $domain, type => 'TXT', txtdata => $spf)) if $type eq 'TXT';
+    return $packet;
+  }
+}
+my $live = 0;
+{
+  no warnings qw(redefine once);
+  my $new = \&Mail::SPF::Request::new;
+  *Mail::SPF::Request::new = sub { $live++; $new->(@_) };
+  *Mail::SPF::Request::DESTROY = sub { $live-- };
+}
+my $sa = create_saobj({ dont_copy_prefs => 1, local_tests_only => 0,
+                       post_config_text => "dns_available yes\n" });
+$sa->init(0);
+my ($spf) = grep { ref $_ eq 'Mail::SpamAssassin::Plugin::SPF' }
+  $sa->{plugins}->get_loaded_plugins_list();
+$spf->{has_mail_spf} = 1;
+$spf->{spf_server} = Mail::SPF::Server->new(dns_resolver => bless({}, 'FakeResolver'));
+my $pms = Mail::SpamAssassin::PerMsgStatus->new($sa, $sa->parse("Subject: x\n\nx\n"));
+$pms->{spf_sender} = 'user@example.com';
+$pms->{relays_external} = [{ ip => '192.0.2.1', helo => 'mail.example.com' }];
+$pms->{last_internal_relay_index} = -1;
+$spf->_check_spf($pms, 0)  for (1..5);
+is($pms->{spf_pass}, 1, 'SPF pass with an included record');
+# those of the last check can stay until the next one
+cmp_ok($live, '<=', 2, 'SPF requests are freed');

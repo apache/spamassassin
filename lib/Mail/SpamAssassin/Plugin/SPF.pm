@@ -656,7 +656,8 @@ sub _check_spf {
 
   my $request;
   eval {
-    $request = Mail::SPF::Request->new( scope => $ishelo ? 'helo' : 'mfrom',
+    $request = Mail::SpamAssassin::Plugin::SPF::Request->new(
+			  scope         => $ishelo ? 'helo' : 'mfrom',
 			  identity      => $identity,
 			  ip_address    => $ip,
 			  helo_identity => $helo );
@@ -677,6 +678,7 @@ sub _check_spf {
     $comment = $query->authority_explanation if $query->can("authority_explanation");
     $text = $query->text;
   });
+  Mail::SpamAssassin::Plugin::SPF::Request::free_requests();
 
   if ($err) {
     chomp $err;
@@ -904,6 +906,30 @@ sub _wlcheck {
 }
 
 ###########################################################################
+
+# Mail::SPF stores explanations in a request that refer to the same request.
+# Perl then never frees the request and its SPF record.  Remember all requests
+# of a check and remove the explanations after it.  "include" and "redirect"
+# make further requests.
+
+package Mail::SpamAssassin::Plugin::SPF::Request;
+
+our @ISA = qw(Mail::SPF::Request);
+
+my @requests;
+
+sub new {
+  my $self = shift->SUPER::new(@_);
+  push @requests, $self;
+  return $self;
+}
+
+sub free_requests {
+  while (my $request = shift @requests) {
+    $request->state('local_explanation', undef);
+    $request->state('authority_explanation', undef);
+  }
+}
 
 1;
 
