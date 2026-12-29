@@ -2630,6 +2630,12 @@ our $header_address_mailre = qr/
   \@ (?: [^\"\s\<\>\(\)\[\]\,\:\;]+ | \[ [\d:.]+ \] )
 /ix;
 
+# user and host of an address, neither may be empty
+# an "@" in a quoted part belongs to the user
+our $header_address_split_re = qr/
+  ( ( (?: " (?:[^"\\]++|\\.)*+ " | [^"\@]++ )++ ) \@ ( [^\@.][^\@]* ) )
+/x;
+
 # Very relaxed internal parser
 # Only handles non-nested comments in some places
 our $header_address_re = qr/^
@@ -2747,6 +2753,8 @@ sub _parse_header_addresses {
       # Remove comments (no nested support here)
       # a later start inside a failed run fails the same way
       $address =~ s/\((?:[^()\\]++|\\.)*+(?:\)|(*SKIP)(*FAIL))//gs;
+      # Remove an obsolete route, "<@relay.example:user@example.com>"
+      $address =~ s/^\@[^":<>]++:(?=$header_address_split_re)//;
       # "<a@example.com>,<>" is more than one entry
       if ($address =~ /^($header_address_mailre)>+[,;]/ &&
           _valid_parsed_address($1)) {
@@ -2822,7 +2830,8 @@ sub _parse_header_addresses {
       $address =~ s/^"([\w!#\$%&'*+\/=?^`{|}~-]++(?:\.[\w!#\$%&'*+\/=?^`{|}~-]++)*+)"\@/$1\@/;
       # Strip sometimes seen quotes
       #$address =~ s/^'(.*?)'$/$1/;
-      $address =~ s/^(([^\@]*)\@([^\@]*)).*/$1/;
+      $address =~ s/^$header_address_split_re.*/$1/ ||
+        $address =~ s/^(([^\@]*)\@([^\@]*)).*/$1/;
       ($user, $host) = ($2, $3);
     }
 
@@ -2845,7 +2854,8 @@ sub _parse_header_addresses {
     while (/<($header_address_mailre)>/igs) {
       my $address = $1;
       next if !_valid_parsed_address($address);
-      $address =~ s/^(([^\@]*)\@([^\@]*)).*/$1/;
+      $address =~ s/^$header_address_split_re.*/$1/ ||
+        $address =~ s/^(([^\@]*)\@([^\@]*)).*/$1/;
       my ($user, $host) = ($2, $3);
       my $invalid = !is_fqdn_valid(idn_to_ascii($host), 1);
       push @results, {

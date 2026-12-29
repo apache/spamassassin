@@ -186,6 +186,61 @@ push @data, {
     ],
 };
 
+# an "@" in quotes belongs to the user
+push @data, {
+    in  => 'Al <"al@example.net"@example.com>',
+    out => [
+        {
+            'phrase'  => 'Al',
+            'user'    => '"al@example.net"',
+            'host'    => 'example.com',
+            'address' => '"al@example.net"@example.com',
+            'comment' => undef,
+            'invalid' => 0
+        }
+    ],
+},
+{
+    in  => 'Al <"al@example.net b"@example.com>',
+    out => [
+        {
+            'phrase'  => undef,
+            'user'    => '"al@example.net b"',
+            'host'    => 'example.com',
+            'address' => '"al@example.net b"@example.com',
+            'comment' => undef,
+            'invalid' => ''
+        }
+    ],
+},
+# an obsolete route is not part of the address
+{
+    in  => 'Al <@example.net,@example.org:al@example.com>',
+    out => [
+        {
+            'phrase'  => 'Al',
+            'user'    => 'al',
+            'host'    => 'example.com',
+            'address' => 'al@example.com',
+            'comment' => undef,
+            'invalid' => 0
+        }
+    ],
+},
+{
+    in  => '<@example.net:al@example.com>,<>',
+    out => [
+        {
+            'phrase'  => undef,
+            'user'    => 'al',
+            'host'    => 'example.com',
+            'address' => 'al@example.com',
+            'comment' => undef,
+            'invalid' => 0
+        }
+    ],
+};
+
 plan tests => scalar @data;
 
 foreach my $test (@data) {
