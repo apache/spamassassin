@@ -682,7 +682,7 @@ sub _check_recipients {
   $pms->{tocc_similar} = 0;
   if (scalar (@address) >= TOCC_SIMILAR_COUNT) {
     my @user = map { substr($_,0,TOCC_SIMILAR_LENGTH) } @address;
-    my @fqhn = map { m/\@(.*)/ } @address;
+    my @fqhn = map { m/\@(.*)/ ? $1 : '' } @address;
     my @host = map { substr($_,0,TOCC_SIMILAR_LENGTH) } @fqhn;
     my $hits = 0;
     my $combinations = 0;

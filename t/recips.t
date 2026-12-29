@@ -3,7 +3,7 @@
 use lib '.'; use lib 't';
 use SATest; sa_t_init("recips");
 
-use Test::More tests => 6;
+use Test::More tests => 7;
 
 # ---------------------------------------------------------------------------
 
@@ -26,3 +26,15 @@ ok_all_patterns();
 
 sarun ("-L -t < data/nice/006", \&patterns_run_cb);
 ok_all_patterns();
+
+# addresses without "@"
+{
+  my $sa = create_saobj();
+  $sa->init(0);
+  my $warnings = 0;
+  local $SIG{__WARN__} = sub { $warnings++ };
+  my $mail = $sa->parse("To: " . join(', ', map { "<user$_>" } 1..10) . "\n\ntest\n");
+  $sa->check($mail)->finish;
+  $mail->finish;
+  is($warnings, 0, 'no warnings for addresses without "@"');
+}
