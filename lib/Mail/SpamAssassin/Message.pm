@@ -56,6 +56,7 @@ use Mail::SpamAssassin::Constants qw(:sa);
 use Mail::SpamAssassin::Logger;
 use Mail::SpamAssassin::Timeout;
 use Time::HiRes ();
+use Time::Local ();
 
 our @ISA = qw(Mail::SpamAssassin::Message::Node);
 
@@ -242,25 +243,29 @@ sub new {
       # $4 = hour
       # $5 = min
       # $6 = sec
-      my @arr = localtime(timelocal($6,$5,$4,$1,$MONTH{lc($2)}-1,$3));
-      my $address;
+      # timelocal() dies on an impossible date
+      my @arr = eval {
+        localtime(Time::Local::timelocal($6,$5,$4,$1,($MONTH{lc($2)}||0)-1,$3));
+      };
+      my $address = '';
       foreach (@message) {
   	if (/^From:[^<]*<([^>]+)>/) {
   	    $address = $1;
   	    last;
-  	} elsif (/^From:\s*([^<> ]+)/) {
+  	} elsif (/^From:\s*([^<>\s]+)/) {
   	    $address = $1;
   	    last;
   	}
       }
-      $self->{'mbox_sep'} = "From $address $DAY_OF_WEEK[$arr[6]] $2 $1 $4:$5:$6 $3\n";
+      $self->{'mbox_sep'} = "From $address $DAY_OF_WEEK[$arr[6]] $2 $1 $4:$5:$6 $3\n"
+        if @arr;
     }
   }
 
   # bug 4363
   # Check to see if we should do CRLF instead of just LF
   # For now, just check the first and last line and do whatever it does
-  if (index($message[0], "\015\012") != -1 || index($message[-1], "\015\012") != -1) {
+  if (@message && (index($message[0], "\015\012") != -1 || index($message[-1], "\015\012") != -1)) {
     $self->{line_ending} = "\015\012";
     dbg("message: line ending changed to CRLF");
   }

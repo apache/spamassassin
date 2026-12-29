@@ -7,7 +7,7 @@ sa_t_init("mimeparse");
 
 use strict;
 
-use Test::More tests => 37;
+use Test::More tests => 39;
 use Mail::SpamAssassin;
 use Digest::SHA qw(sha1_hex);
 
@@ -161,6 +161,15 @@ $mail = $sa->parse(\@msg);
 $subject = $mail->get_header("Subject");
 $mail->finish();
 ok($subject eq "a b mem_brain =?  invalid ?=\n");
+
+# an attached message with an mbx separator line, also with an impossible date
+foreach my $date ('28-Feb-2026', '31-Feb-2026') {
+  $mail = $sa->parse("Content-Type: message/rfc822\n\n" .
+    "$date 10:00:00 +0000,200;000000000001-00000001\n" .
+    "Subject: inner\n\ntext\n");
+  is(join(",", $mail->content_summary()), "message/rfc822,text/plain");
+  $mail->finish();
+}
 
 # an inline text/html part whose name has a mapped
 # extension (e.g. foo.pdf) must keep its declared type, not be remapped
