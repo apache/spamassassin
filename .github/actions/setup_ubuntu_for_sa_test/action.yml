@@ -13,7 +13,7 @@ runs:
           df -H .
           rm -f ~/.bash_profile   # github installs npm here and that messes up use of ~/.profile
           sudo apt-get update
-          sudo apt-get autoremove -y '~ndotnet-'
+          sudo apt-get autoremove -y '~ndotnet-' '~nphp'
           sudo apt-get upgrade -y
           sudo apt-get autoremove -y
           sudo apt-get clean
