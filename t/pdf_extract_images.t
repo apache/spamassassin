@@ -15,7 +15,7 @@ use Test::More;
 use Mail::SpamAssassin::PDF::Parser;
 use Mail::SpamAssassin::Handler::PDF;
 
-plan tests => 8;
+plan tests => 9;
 
 sub slurp {
     my $f = shift;
@@ -42,6 +42,16 @@ sub slurp {
     $p->parse(\$data);
     my $imgs = $p->extract_images();
     is(scalar(@$imgs), 0, 'inline images are not extracted');
+}
+
+# --- an image that is drawn again is extracted once --------------------------
+{
+    my $p = Mail::SpamAssassin::PDF::Parser->new();
+    my $data = slurp('data/pdf/ocr_image.pdf');
+    $data =~ s{q 800 0 0 200 0 0 cm /Im0 Do Q}{sprintf('%-30s', '/Im0 Do ' x 3)}e;
+    $p->parse(\$data);
+    my $imgs = $p->extract_images();
+    is(scalar(@$imgs), 1, 'extract_images: one image that is drawn three times');
 }
 
 # --- the handler encodes a raw image into a valid PNG (8-byte signature) -----

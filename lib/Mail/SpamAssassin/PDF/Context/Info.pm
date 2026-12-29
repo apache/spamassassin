@@ -87,7 +87,9 @@ sub draw_image {
     # Record a lightweight descriptor so the image bytes can be extracted later.
     # Inline images have no stream offset (their data is skipped by the parser),
     # so they are excluded here.
+    # An image that is drawn again is recorded once.
     if ( defined($image->{_stream_offset})
+         && !$self->{image_seen}->{$image->{_stream_offset}}++
          && @{$self->{image_candidates}} < $MAX_IMAGE_CANDIDATES ) {
         push(@{$self->{image_candidates}}, {
             dict       => $image,
