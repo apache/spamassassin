@@ -279,6 +279,8 @@ sub uri_to_domain {
   if ($host !~ IS_IP_ADDRESS) {
     # if the host is an octal number try to convert it into an ip address
     if($host =~ /^0[0-7]+$/) {
+      # more than 32 bits is not an address
+      return if $host !~ /^0++[1-3]?[0-7]{0,10}$/;
       my $ip = inet_ntoa(pack("N", oct($host)));
       if($ip =~ IS_IP_ADDRESS) {
         $host = $ip;
