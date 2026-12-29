@@ -563,6 +563,8 @@ sub _check_attachments {
       _check_csv($pms, $name, $data);
     }
 
+    $pms->{olemacro_zip_bytes} = 0;
+
     # zip extensions
     if ($name =~ /$conf->{olemacro_zips}/i) {
       dbg("Found zip attachment with name \"$name\"");
@@ -758,7 +760,7 @@ sub _check_zip {
   return 1;
 }
 
-# Uncompress a zip member within olemacro_max_file and the message total of
+# Uncompress a zip member within olemacro_max_file and the attachment total of
 # olemacro_max_file * olemacro_num_zip, counting every byte uncompressed
 sub _zip_member_contents {
   my ($pms, $member) = @_;

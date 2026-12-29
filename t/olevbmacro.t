@@ -7,7 +7,7 @@ use constant HAS_ARCHIVE_ZIP => eval { require Archive::Zip; Archive::Zip->VERSI
 
 use Test::More;
 plan skip_all => 'Need Archive::Zip 1.34 or later for this test' unless HAS_ARCHIVE_ZIP;
-plan tests => 20;
+plan tests => 21;
 
 tstlocalrules (q{
   loadplugin Mail::SpamAssassin::Plugin::OLEVBMacro
@@ -183,6 +183,40 @@ DwAAAA8AAAATAAAAAAAAAAAAAAAAAAAAAAB3b3JkL3ZiYVByb2plY3QuYmluUEsFBgAAAAABAAEA
 QQAAAEAAAAAAAFBLAQIUABQAAAAAAAAAIVzdEfAdlwAAAJcAAAAGAAAAAAAAAAAAAAAAAAAAAABh
 LmRvY21QSwUGAAAAAAEAAQA0AAAAuwAAAAAA
 });
+sarun ("-L -t < $workdir/mail.txt", \&patterns_run_cb);
+ok_all_patterns();
+
+# a macro in the second attachment, after one that uses all of its limit
+clear_pattern_counters();
+%patterns = (
+  q{ 0.1 OLEMACRO_FOUND }, '',
+);
+
+require MIME::Base64;
+sub zip_attachment {
+  my @files = @_;
+  my $zip = Archive::Zip->new();
+  $zip->addString(@$_)->desiredCompressionMethod(8) for @files;
+  open my $fh, '+>', "$workdir/test.zip" or die $!;
+  binmode $fh;
+  $zip->writeToFileHandle($fh);
+  seek $fh, 0, 0;
+  local $/;
+  return qq{--b
+Content-Type: application/zip; name="test.zip"
+Content-Transfer-Encoding: base64
+
+} . MIME::Base64::encode_base64(<$fh>);
+}
+tstfile (q{From: sender@example.com
+To: recipient@example.com
+Subject: two zip files
+Message-ID: <twozips@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=b
+
+} . zip_attachment(map { [ 'x' x 1024000, "$_.doc" ] } 1..8)
+  . zip_attachment([ "\xd0\xcf\x11\xe0\0Attribut\0", 'a.doc' ]) . "--b--\n");
 sarun ("-L -t < $workdir/mail.txt", \&patterns_run_cb);
 ok_all_patterns();
 
