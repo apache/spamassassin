@@ -940,8 +940,9 @@ sub _check_dkim_from_authres {
 # with DKIM-Signature fields.  The author domain's signature is usually the
 # bottom-most one, added first.  In that case only, move the signatures
 # whose d= is an author domain, or a parent domain of one, to the first
-# signature fields, so that they are among the ones verified.  Other fields
-# keep their place.
+# signature fields, so that they are among the ones verified.  Signatures of
+# other subdomains of the same organization, which DMARC accepts too, are
+# next.  Other fields keep their place.
 sub _prefer_author_signatures {
   my($pms, $str, $max) = @_;
 
@@ -954,26 +955,32 @@ sub _prefer_author_signatures {
 
   my @authors = map { lc } keys %{$pms->{dkim_author_domains} || {}};
   return $str  if !@authors;
-  my(@d, %al);
+  my(@d, %al, %org);
+  my $rb = $pms->{main}->{registryboundaries};
   for my $i (@si) {
     push @d, $f[$i] =~ /[;:\s]d[ \t\r\n]*=[ \t\r\n]*([^;\s]+)/i ? lc $1 : '';
     $al{$d[-1]} = 0;
+    $org{$rb->trim_domain($d[-1])} = 0;
   }
   for my $dom (@authors) {
     $al{$dom} = 1  if exists $al{$dom};
+    $org{$dom} = 1  if exists $org{$dom};
     my $pos = length($dom) > 256 ? length($dom) - 256 : 0;
     while (($pos = index($dom, '.', $pos) + 1) > 0) {
       my $parent = substr($dom, $pos);
       $al{$parent} = 1  if exists $al{$parent};
+      $org{$parent} = 1  if exists $org{$parent};
     }
   }
-  my(@aligned, @other);
+  my(@aligned, @related, @other);
   for my $n (0 .. $#si) {
-    push @{ $d[$n] ne '' && $al{$d[$n]} ? \@aligned : \@other }, $f[$si[$n]];
+    push @{ $d[$n] eq '' ? \@other : $al{$d[$n]} ? \@aligned :
+            $org{$rb->trim_domain($d[$n])} ? \@related : \@other }, $f[$si[$n]];
   }
+  push @aligned, @related;
   return $str  if !@aligned;
   dbg("dkim: %d signatures, more than dkim_max_signatures %d, verifying ".
-      "the %d author domain signature(s) first", scalar @si, $max, scalar @aligned);
+      "%d of the author's domain or organization first", scalar @si, $max, scalar @aligned);
   my @new = (@aligned, @other);
   $f[$_] = shift @new  for @si;
   return join('', @f) . $rest;

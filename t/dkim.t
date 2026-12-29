@@ -10,7 +10,7 @@ use SATest; sa_t_init("dkim");
 
 use vars qw(%patterns %anti_patterns);
 
-my $tests = 262;
+my $tests = 264;
 my $version;
 
 use constant HAS_DKIM_VERIFIER => eval {
@@ -202,6 +202,22 @@ test_samples(["$workdir/seal.eml"],
              ['DKIM_SIGNED DKIM_INVALID DKIM_ADSP_DISCARD / DKIM_VALID']);
 
 STDOUT->autoflush(1);
+
+# with more signatures than dkim_max_signatures, those of the author's
+# organization are first
+{
+  my $order = sub {
+    my $msg = join('', map { "DKIM-Signature: v=1; d=$_; b=x\n" } @_) . "\n";
+    my $pms = { main => $spamassassin_obj,
+                dkim_author_domains => { 'news.example.com' => 1 } };
+    $msg = Mail::SpamAssassin::Plugin::DKIM::_prefer_author_signatures($pms, $msg, 2);
+    return join(' ', $msg =~ /d=([^;]+)/g);
+  };
+  is($order->(qw(a.org b.org mail.example.com example.com)),
+     'example.com mail.example.com a.org b.org', 'author organization first');
+  is($order->(qw(a.org b.com c.example.org)),
+     'a.org b.com c.example.org', 'no signature of the author organization');
+}
 
 END {
   $spamassassin_obj->finish  if $spamassassin_obj;
