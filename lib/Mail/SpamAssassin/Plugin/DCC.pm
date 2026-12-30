@@ -1177,14 +1177,12 @@ sub check_post_learn {
 
   # and if SpamAssassin concluded that the message is spam
   # worse than our threshold
-  if ($pms->is_spam()) {
-    my $score = $pms->get_score();
-    my $required_score = $pms->get_required_score();
-    if ($score < $required_score + $learn_score) {
-      dbg("dcc: score=%d required_score=%d dcc_learn_score=%d",
-	  $score, $required_score, $learn_score);
-      return;
-    }
+  my $score = $pms->get_score();
+  my $required_score = $pms->get_required_score();
+  if (!$pms->is_spam() || $score < $required_score + $learn_score) {
+    dbg("dcc: score=%d required_score=%d dcc_learn_score=%d",
+	$score, $required_score, $learn_score);
+    return;
   }
 
   # and if we checked the message
