@@ -502,6 +502,15 @@ sub check_razor2 {
     $pms->{razor2_backchannel}->setup_backchannel_child_post_fork();
     (undef, my @results) =
       $self->razor2_access($full, 'check', $pms->{master_deadline});
+    # The parent reads one short block.  Send only what decides the rules:
+    # the result and the highest uncontested confidence of each engine.
+    my %best;
+    foreach my $r (grep { defined $_->{confidence} && !$_->{contested} } @results) {
+      my $best = $best{$r->{engine}};
+      $best{$r->{engine}} = $r
+        if !$best || $r->{confidence} > $best->{confidence};
+    }
+    @results = ((grep { exists $_->{result} } @results), values %best);
     my $backmsg;
     eval {
       $backmsg = Storable::freeze(\@results);
