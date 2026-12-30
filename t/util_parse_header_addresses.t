@@ -186,15 +186,15 @@ push @data, {
     ],
 };
 
-# an "@" in quotes belongs to the user
+# an "@" in quotes belongs to the user and is replaced
 push @data, {
     in  => 'Al <"al@example.net"@example.com>',
     out => [
         {
             'phrase'  => 'Al',
-            'user'    => '"al@example.net"',
+            'user'    => 'al_example.net',
             'host'    => 'example.com',
-            'address' => '"al@example.net"@example.com',
+            'address' => 'al_example.net@example.com',
             'comment' => undef,
             'invalid' => 0
         }
@@ -205,11 +205,25 @@ push @data, {
     out => [
         {
             'phrase'  => undef,
-            'user'    => '"al@example.net b"',
+            'user'    => '"al_example.net b"',
             'host'    => 'example.com',
-            'address' => '"al@example.net b"@example.com',
+            'address' => '"al_example.net b"@example.com',
             'comment' => undef,
             'invalid' => ''
+        }
+    ],
+},
+# a folded field
+{
+    in  => qq{"al\@example.net\n b"\@example.com},
+    out => [
+        {
+            'phrase'  => undef,
+            'user'    => '"al_example.net b"',
+            'host'    => 'example.com',
+            'address' => '"al_example.net b"@example.com',
+            'comment' => undef,
+            'invalid' => 0
         }
     ],
 },
@@ -240,6 +254,51 @@ push @data, {
         }
     ],
 };
+
+# the same with Email::Address::XS
+push @data, {
+    in  => 'b@example.org,,"al@example.net"@example.com',
+    out => [
+        {
+            'phrase'  => undef,
+            'user'    => 'b',
+            'host'    => 'example.org',
+            'address' => 'b@example.org',
+            'comment' => undef,
+            'invalid' => ''
+        },
+        {
+            'phrase'  => undef,
+            'user'    => 'al_example.net',
+            'host'    => 'example.com',
+            'address' => 'al_example.net@example.com',
+            'comment' => undef,
+            'invalid' => ''
+        }
+    ],
+},
+# an invalid address stays invalid
+{
+    in  => 'b@example.org,,"al@example.net"@example.com"',
+    out => [
+        {
+            'phrase'  => undef,
+            'user'    => 'b',
+            'host'    => 'example.org',
+            'address' => 'b@example.org',
+            'comment' => undef,
+            'invalid' => ''
+        },
+        {
+            'phrase'  => undef,
+            'user'    => 'al_example.net',
+            'host'    => 'example.com',
+            'address' => 'al_example.net@example.com',
+            'comment' => undef,
+            'invalid' => 1
+        }
+    ],
+} if $Mail::SpamAssassin::Util::email_address_xs;
 
 plan tests => scalar @data;
 

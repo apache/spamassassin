@@ -2683,6 +2683,9 @@ sub parse_header_addresses {
 
   return if !defined $str || $str !~ /\S/;
 
+  # Unfold, a quoted user can contain a line break
+  $str =~ s/\r?\n(?=[ \t])//g;
+
   my @results;
 
   # Internal parser
@@ -2715,6 +2718,17 @@ sub _valid_parsed_address {
   return 0 if index($_[0], '""@') == 0;
   return 0 if scalar($_[0] =~ tr/"//) == 1;
   return 1;
+}
+
+# Rules and plugins expect one "@" in an address.
+# Replace each "@" in a quoted user.
+sub _replace_user_at {
+  my ($address) = @_;
+  if ($address =~ /^$header_address_split_re/) {
+    my ($user, $host) = ($2, $3);
+    return "$user\@$host" if $user =~ tr/@/_/;
+  }
+  return $address;
 }
 
 #
@@ -2844,6 +2858,7 @@ sub _parse_header_addresses {
       #  $user =~ s/\s+//gs;
       #  $address = "$user\@$host";
       #}
+      $address = _replace_user_at($address);
       # Remove quotes that the localpart does not need
       $address =~ s/^"([\w!#\$%&'*+\/=?^`{|}~-]++(?:\.[\w!#\$%&'*+\/=?^`{|}~-]++)*+)"\@/$1\@/;
       # Strip sometimes seen quotes
@@ -2872,6 +2887,7 @@ sub _parse_header_addresses {
     while (/<($header_address_mailre)>/igs) {
       my $address = $1;
       next if !_valid_parsed_address($address);
+      $address = _replace_user_at($address);
       $address =~ s/^$header_address_split_re.*/$1/ ||
         $address =~ s/^(([^\@]*)\@([^\@]*)).*/$1/;
       my ($user, $host) = ($2, $3);
@@ -2909,6 +2925,10 @@ sub _parse_header_addresses_xs {
     my $phrase = $addr->phrase;
     my $comment = $addr->comment;
     my $invalid;
+
+    if (defined $address && defined $user && $user =~ tr/@/_/) {
+      $address = Email::Address::XS::compose_address($user, $host);
+    }
 
     # Workaround Bug 5201 for Email::Address::XS
     # From: "joe+foobar@example.com"
