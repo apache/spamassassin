@@ -5,7 +5,7 @@ use SATest; sa_t_init("freemail");
 
 use Test::More;
 
-plan tests => 37;
+plan tests => 38;
 
 # ---------------------------------------------------------------------------
 
@@ -225,6 +225,31 @@ foreach my $case (['b', 0], ['d', 1]) {
   my $status = $sa->check($sa->parse("From: a\@gmail.com, b\@gmail.com\n"
     . "Reply-To: c\@example.com, $local\@gmail.com\n\nhello\n"));
   is(($status->get_names_of_tests_hit() =~ /\bFM_REPLYTO\b/) ? 1 : 0, $hit);
+  $status->finish();
+  $sa->finish();
+}
+
+## Other plugins see all links after FreeMail stops at 20 mailto: links
+
+{
+  my $sa = create_saobj({
+    config_text => "loadplugin Mail::SpamAssassin::Plugin::Check\n"
+      . "loadplugin Mail::SpamAssassin::Plugin::FreeMail\n"
+      . "loadhandler Mail::SpamAssassin::Handler::HTML\n"
+      . "util_rb_tld com\nfreemail_domains example.com\n",
+    dont_copy_prefs => 1,
+  });
+  $sa->init(0);
+  my $status = $sa->check($sa->parse("Content-Type: text/html\n\n"
+    . join('', map { "<a href=\"mailto:u$_\@example.com\">$_</a>\n" } 1..25)));
+  my ($freemail) = grep { ref $_ eq 'Mail::SpamAssassin::Plugin::FreeMail' }
+                     @{$sa->{plugins}->{plugins}};
+  $freemail->_parse_body($status);
+  my $count = 0;
+  while (my($uri, $info) = each %{$status->get_uri_detail_list()}) {
+    $count++;
+  }
+  is($count, 25);
   $status->finish();
   $sa->finish();
 }
