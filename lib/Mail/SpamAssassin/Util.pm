@@ -2650,12 +2650,13 @@ our $header_address_re = qr/^
     # ... allow whitespace in localpart
     < \s*+ ( [^>\@]*+ \S+ | (?: [^>\@\s]++ | \s++ (?=[^>\@\s]) )++ | ) \s* >
     # some output duplicate enclosures..
-    # (a "<" right after "\S>" can only reach ends tried already from
-    # earlier in the run, except through a quoted string with white space)
-    (?: \s* < \s*+ (?:
-      (?: (?<!\S><) | (?! " (?:[^"\\\s]++|\\\S)*+ " ) ) " (?:[^"\\]++|\\.)*+ " \S+ |
-      (?<!\S><) (?: \S+ | )
-    ) \s* > )*
+    # (possessive, because a row of them can be divided in very many ways.
+    # A "<" right after "\S>" was tried already as part of the enclosed email,
+    # except before a quoted string with white space)
+    (?: \s*+ < \s*+
+      (?: (?! " (?:[^"\\\s]++|\\\S)*+ " ) " (?:[^"\\<>]++|\\[^<>])*+ " (?=[^\s>]) | (?<!\S><) )
+      [^\s>]*+ (?: >++ [^\s>,;]++ (?=\s*+>) )*+ (?: \s*+ > )++
+    )*+
   |
     # or standalone email or phrase
     (?:
@@ -2667,7 +2668,8 @@ our $header_address_re = qr/^
     (?<=\s) (?= [,;] | \z )
   )
   # possible comment after (no nested support here)
-  (?: \s* \( ( (?:[^()\\]++|\\.)*+ ) \) )?
+  # an escaped "(" does not start one
+  (?: \s* (?<!\\) \( ( (?:[^()\\]++|\\.)*+ ) \) )?
   # Followed by comma (semi-colon sometimes) or finish
   \s* (?: [,;] | \z )
 /ix;
@@ -2738,7 +2740,8 @@ sub _parse_header_addresses {
   return unless /\S/;
 
   my @results;
-  while (s/$header_address_re//igs) {
+  my $reread = 0;
+  while (s/$header_address_re//igsp) {
     my $phrase = defined $1 ? $1 :
                  defined $4 ? $4 : undef;
     my $address = defined $2 ? $2 :
@@ -2747,6 +2750,10 @@ sub _parse_header_addresses {
 
     my ($user, $host, $invalid);
     $invalid = 0;
+
+    # Can the regex have read far beyond this entry before it matched? That
+    # happens with a "<" in the comment and with an open quote (see below)
+    my $far = defined $comment && index($comment, '<') != -1;
 
     # Check relaxed <> capture
     if (defined $2) {
@@ -2764,6 +2771,16 @@ sub _parse_header_addresses {
       if ($address !~ /^$header_address_mailre$/) {
         $invalid = 1;
       }
+    }
+    elsif (${^MATCH} =~ /^(?:"(?:[^"\\]++|\\.)*+"|[^",;<]++)*+"/s) {
+      $far = 1;
+    }
+
+    # Many such entries in a long value are slow. Then remove the comments and
+    # quotes from the rest of it. Names and quoted addresses there can change.
+    if ($far && ($reread += length) > 100_000) {
+      s/\((?:[^()\\]++|\\.)*+(?:\)|(*SKIP)(*FAIL))//gs;
+      tr/"()//d;
     }
 
     # Validate some other address oddities
@@ -2791,7 +2808,8 @@ sub _parse_header_addresses {
         }
       }
       $phrase = $newphrase;
-      $phrase =~ s/^\s+|\s+\z//gs; # Trim whitespace
+      $phrase =~ s/^\s+//; # Trim whitespace
+      $phrase =~ s/\s+\z//;
 
       # If we only have phrase which looks email, swap when valid
       # Check all in one if, either swap or don't
