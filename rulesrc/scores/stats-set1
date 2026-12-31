@@ -1,40 +1,40 @@
 ##### WITH NEW RULES AND SCORES #####
 
 # SUMMARY for threshold 5.0:
-# Correctly non-spam: 186122  15.002%  (99.034% of non-spam corpus)
-# Correctly spam:     695664  56.074%  (66.085% of spam corpus)
-# False positives:      1815  0.146%  (0.966% of nonspam, 589980 weighted)
-# False negatives:    357016  28.777%  (33.915% of spam, 1127839 weighted)
+# Correctly non-spam: 186094  15.000%  (99.024% of non-spam corpus)
+# Correctly spam:     694134  55.951%  (65.940% of spam corpus)
+# False positives:      1834  0.148%  (0.976% of nonspam, 598498 weighted)
+# False negatives:    358546  28.901%  (34.060% of spam, 1135445 weighted)
 # Average score for spam:  6.4    nonspam: -1.2
 # Average for false-pos:   5.8  false-neg: 3.2
-# TOTAL:              1240617  100.00%
+# TOTAL:              1240608  100.00%
 
 Reading scores from "tmprules"...
 Reading per-message hit stat logs and scores...
 
 # SUMMARY for threshold 5.0:
-# Correctly non-spam:  23333  98.98%
-# Correctly spam:      87253  66.40%
-# False positives:       240  1.02%
-# False negatives:     44150  33.60%
-# TCR(l=50): 2.340214  SpamRecall: 66.401%  SpamPrec: 99.726%
+# Correctly non-spam:  23346  99.04%
+# Correctly spam:      87071  66.26%
+# False positives:       227  0.96%
+# False negatives:     44332  33.74%
+# TCR(l=50): 2.359883  SpamRecall: 66.263%  SpamPrec: 99.740%
 
 ##### WITHOUT NEW RULES AND SCORES #####
 Reading scores from "../rules-base"...
 Reading per-message hit stat logs and scores...
 
 # SUMMARY for threshold 5.0:
-# Correctly non-spam: 187705  99.88%
+# Correctly non-spam: 187695  99.88%
 # Correctly spam:      27241  2.59%
-# False positives:       232  0.12%
+# False positives:       233  0.12%
 # False negatives:    1025439  97.41%
-# TCR(l=50): 1.015082  SpamRecall: 2.588%  SpamPrec: 99.156%
+# TCR(l=50): 1.015033  SpamRecall: 2.588%  SpamPrec: 99.152%
 Reading scores from "../rules-base"...
 Reading per-message hit stat logs and scores...
 
 # SUMMARY for threshold 5.0:
-# Correctly non-spam:  23535  99.84%
+# Correctly non-spam:  23533  99.83%
 # Correctly spam:       3364  2.56%
-# False positives:        38  0.16%
+# False positives:        40  0.17%
 # False negatives:    128039  97.44%
-# TCR(l=50): 1.011267  SpamRecall: 2.560%  SpamPrec: 98.883%
+# TCR(l=50): 1.010489  SpamRecall: 2.560%  SpamPrec: 98.825%
