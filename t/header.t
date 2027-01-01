@@ -133,6 +133,8 @@ tstprefs('
   header __TOCC_COUNT ToCc:addr =~ /^.+$/m
   tflags __TOCC_COUNT multiple
   meta TOCC2 __TOCC_COUNT == 6
+
+  header TEST_ILLEGAL eval:check_illegal_chars("Subject","0.00","2")
 ');
 
 %patterns = (
@@ -170,7 +172,7 @@ foreach (["h\xe8llo", 0], ["h\xe8ll\xf2", 1]) {
   my ($subject, $hit) = @$_;
   $msg = $sa->parse("Subject: $subject\n\nbody\n");
   my $status = $sa->check($msg);
-  is ($status->get_names_of_tests_hit() =~ /\bSUBJ_ILLEGAL_CHARS\b/ ? 1 : 0, $hit);
+  is ($status->get_names_of_tests_hit() =~ /\bTEST_ILLEGAL\b/ ? 1 : 0, $hit);
   $status->finish();
   $msg->finish();
 }
