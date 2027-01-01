@@ -1,0 +1,277 @@
+From: <your@apache.org address here>
+To: <your@apache.org address here>
+Bcc: users@spamassassin.apache.org, dev@spamassassin.apache.org, announce@spamassassin.apache.org, announce@apache.org
+Reply-to: dev@spamassassin.apache.org
+Subject: [ANNOUNCE] Apache SpamAssassin 4.0.4 available
+
+On behalf of the Apache SpamAssassin Project,
+I am pleased to announce version 4.0.4 is available.
+
+Release Notes -- Apache SpamAssassin -- Version 4.0.4
+
+
+Introduction
+------------
+
+Apache SpamAssassin 4.0.4 is a patch release that fixes issues that
+have surfaced since the release of 4.0.3. Most of the changes are in
+the TxRep and NeuralNetwork plugins, the Bayes SQL backends, sa-learn
+and spamd.
+
+Many thanks to the committers (see CREDITS file), contributors, rule
+testers, mass checkers, and code testers who have made this release
+possible.
+
+Notable features:
+=================
+
+None noted.
+
+Notable changes
+---------------
+
+This release addresses the following issues:
+
+  - TxRep: messages are now learned with the DKIM or SPF signer and the
+  relay address that their scan used, and after Bayes in any plugin
+  load order. With an SQL database, message counts are now added up
+  instead of overwritten, and addresses listed with the tag spf now
+  take effect
+
+  - NeuralNetwork: learning a message again with the other class now
+  replaces the first learn, forgetting a message also works with the
+  file backend, a model is used only with the terms it was trained on,
+  and terms are selected the same way in the SQL and file backends.
+  Fixed "sa-learn --dump magic --plugin NeuralNetwork" with the file
+  backend
+
+  - Bayes: fixed deadlocks and duplicate key errors with PostgreSQL,
+  the database is released when a scan times out, and learning now uses
+  the same links and text of HTML parts as a scan
+
+  - Redirectors: the target in the query string is now followed when a
+  redirector does not answer with an HTTP redirect, relative redirects
+  are resolved correctly, and redir_url_code() gives the same result
+  with and without the cache
+
+  - Received headers: added support for T-Online webmail, webmail lines
+  with HTTPS, and the reverse name in qmail and AsyncOS lines; fixed
+  lines with an address in the HELO
+
+  - URIs without a scheme that end in a slash, and http(s) URIs after
+  an "about:" prefix, are now found
+
+  - URIDNSBL: URIBL_LIMIT_EXCEEDED no longer hits for ordinary hosts
+  with several addresses; a name server that is also the host of a link
+  is now checked
+
+  - DKIM and ARC checks no longer fail because of missing CRs in the
+  message body
+
+  - EnvelopeFrom now uses the topmost Return-Path header
+
+  - Fixed the decoding of body text that mixes UTF-8 bytes and decoded
+  text
+
+  - HTML: fixed &nbsp; in link text and titles, and links after ten
+  open "a" tags
+
+  - Phishing: improved the CSV feed parser; decoded URLs are now looked
+  up too
+
+  - Pyzor: with pyzor_perl, the digest now uses all parts of a message
+
+  - DCC: reputation rules now wait for the answer of dccifd, and ham is
+  no longer reported when dcc_learn_score is set
+
+  - ICS: changed occurrences of repeating events are now read
+
+  - Shortcircuit: the score limits now include the current rule hit
+
+  - Removing SpamAssassin markup now completely restores folded and
+  missing header fields
+
+  - spamd keeps running when a fork fails or when a SIGHUP arrives
+  while the number of children is adjusted
+
+  - sa-learn no longer dies on a compressed message over the size
+  limit, accepts existing paths that contain glob characters, and
+  reports an error when --dump has no database
+
+  - Fixed several false positives: FUZZY_CREDIT, HELO_DYNAMIC_DHCP and
+  RDNS_DYNAMIC, FAKE_REPLY_C, DOS_RCVD_IP_TWICE_B and
+  __BOUNCE_FROM_DAEMON
+
+  - The default welcomelist now has a few google.com addresses instead
+  of the whole domain
+
+  - Numerous documentation fixes
+
+The detailed list of all commits can be found in the Changes file. A
+detailed view of the issues as they were filed in the Bugzilla issue
+tracker can be seen at https://s.apache.org/uqc90
+
+New configuration options
+-------------------------
+
+None noted.
+
+Changed configuration options
+-----------------------------
+
+See the UPGRADE file for how to keep the earlier behavior.
+
+user_scores_fallback_to_global, which is on by default, now works: when
+SQL or LDAP user preferences cannot be read, spamd scans with the
+global settings.
+
+The second argument of extracttext_timeout, the total time for a
+message, is no longer ignored.
+
+"remove_header all Report" now stays in effect when report_safe 0 is
+set after it.
+
+neuralnetwork_vocab_cap no longer accepts 0. The existing option
+neuralnetwork_weight_prune_factor is now documented.
+
+Unneeded quotes around the local part of an address are now removed.
+List entries written with such quotes, such as blocklist_from
+"user"@example.org, must be changed.
+
+Notable Internal changes
+------------------------
+
+Email::Address::XS is now used only from version 1.01.
+
+Other updates
+-------------
+
+  - sa-update now exits with code 3 or 4, not 1, when the DNS query for
+  the version of a channel fails
+
+  - sa-learn now exits with code 1 whenever it cannot read a file or
+  directory, and no longer only because there were no messages to
+  process
+
+  - spamd --create-prefs now also works with --virtual-config-dir
+
+Optimizations
+-------------
+
+  - Rules without %{TAGNAME} are again matched without a check of the
+  pattern at every line
+
+  - Bayes restore to MySQL uses one transaction per 1000 lines again
+
+  - Redirectors opens its cache database only when a link is looked up
+
+  - DNS: no more waiting for responses when there is no socket to
+  receive them
+
+Downloading and availability
+----------------------------
+
+Downloads are available from:
+
+https://spamassassin.apache.org/downloads.html
+
+sha256sum of archive files:
+
+ [sha256sum here]  Mail-SpamAssassin-4.0.4.tar.bz2
+ [sha256sum here]  Mail-SpamAssassin-4.0.4.tar.gz
+ [sha256sum here]  Mail-SpamAssassin-4.0.4.zip
+ [sha256sum here]  Mail-SpamAssassin-rules-4.0.4.r[revision here].tgz
+
+sha512sum of archive files:
+
+ [sha512sum here]  Mail-SpamAssassin-4.0.4.tar.bz2
+ [sha512sum here]  Mail-SpamAssassin-4.0.4.tar.gz
+ [sha512sum here]  Mail-SpamAssassin-4.0.4.zip
+ [sha512sum here]  Mail-SpamAssassin-rules-4.0.4.r[revision here].tgz
+
+Note that the Rules files, aka *-rules-*.tgz, are only necessary if
+you cannot, or do not wish to, run "sa-update" after
+installation. Using sa-update will download the latest rules.
+
+See the INSTALL and UPGRADE files in the distribution for important
+installation notes.
+
+
+GPG Verification Procedure
+--------------------------
+The release files also have a .asc accompanying them.  The file serves
+as an external GPG signature for the given release file.  The signing
+key is available via the keys.openpgp.org key server, as well as
+https://www.apache.org/dist/spamassassin/KEYS
+
+
+The following key is used to sign SA releases 3.3.0 and later:
+
+pub   4096R/F7D39814 2009-12-02
+      Key fingerprint = D809 9BC7 9E17 D7E4 9BC2  1E31 FDE5 2F40 F7D3 9814
+uid                  SpamAssassin Project Management Committee <private@spamassassin.apache.org>
+uid                  SpamAssassin Signing Key (Code Signing Key, replacement for 1024D/265FA05B) <dev@spamassassin.apache.org>
+sub   4096R/7B3265A5 2009-12-02
+
+The following key is used to sign rule updates:
+
+pub   4096R/5244EC45 2005-12-20
+      Key fingerprint = 5E54 1DC9 59CB 8BAC 7C78  DFDC 4056 A61A 5244 EC45
+uid                  updates.spamassassin.org Signing Key <release@spamassassin.org>
+sub   4096R/24F434CE 2005-12-20
+
+To verify a release file, download the file with the accompanying .asc
+file and run the following commands:
+
+  gpg --verbose --keyserver keys.openpgp.org --recv-key FDE52F40F7D39814
+  gpg --verify Mail-SpamAssassin-4.0.4.tar.bz2.asc
+  gpg --fingerprint FDE52F40F7D39814
+
+Then confirm that the key description shown by --verify matches what
+is shown by --fingerprint.
+
+See https://www.apache.org/info/verification.html for more information
+on verifying Apache releases.
+
+
+About Apache SpamAssassin
+-------------------------
+
+Apache SpamAssassin is a mature, widely-deployed open source project
+that provides filtering to classify email to block spam, malware, and
+phishes.
+
+Apache SpamAssassin uses a variety of mechanisms including mail header
+and text analysis, Bayesian filtering, DNS blocklists, collaborative
+filtering databases, and meta concepts to lower incorrect
+classification.
+
+Apache SpamAssassin uses a highly modular architecture that allows
+other technologies to be quickly incorporated as plugins to easily add
+or replace existing methods.
+
+Apache SpamAssassin typically runs on a server using either command
+line utilities or an API to classify email so a mail system can use
+the results before the message reaches mailboxes.
+
+Most of the Apache SpamAssassin is written in Perl natively supporting
+Unix, Linux, and macOS platforms and Microsoft Windows using
+Strawberry Perl.
+
+For more information, visit https://spamassassin.apache.org/
+
+
+About The Apache Software Foundation
+------------------------------------
+
+Established in 1999, The Apache Software Foundation provides
+organizational, legal, and financial support for more than 100
+freely-available, collaboratively-developed Open Source projects. The
+pragmatic Apache License enables individual and commercial users to
+easily deploy Apache software; the Foundation's intellectual property
+framework limits the legal exposure of its 2,500+ contributors.
+
+For more information, visit https://www.apache.org/
+
+-- 
+[Your name, title, and email address here]
