@@ -941,6 +941,8 @@ sub _is_encrypted_doc {
   $tdata =~ s/\\0/ /g;
   return 1 if index($tdata, "E n c r y p t e d P a c k a g e") > -1;
   return 0 if index($tdata, $workbook_marker) > -1;
+  # too short for the offsets below
+  return 0 if length($data) <= 0x214;
   return 1 if substr($data, 0x208, 1) eq "\xfe";
   return 1 if substr($data, 0x214, 1) eq "\x2f";
   return 1 if substr($data, 0x20B, 1) eq "\x13";
