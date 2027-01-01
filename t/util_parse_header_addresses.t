@@ -295,7 +295,8 @@ push @data, {
             'host'    => 'example.com',
             'address' => 'al_example.net@example.com',
             'comment' => undef,
-            'invalid' => 1
+            # Email::Address::XS 1.05 and later
+            'invalid' => $Email::Address::XS::VERSION >= 1.05 ? 1 : ''
         }
     ],
 } if $Mail::SpamAssassin::Util::email_address_xs;
