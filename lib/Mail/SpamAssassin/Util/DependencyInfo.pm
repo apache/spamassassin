@@ -429,6 +429,7 @@ our @OPTIONAL_BINARIES = (
 },
 {
   binary => 'heif-dec',
+  other_name => 'heif-convert',
   version => '0',
   desc => 'The "heif-dec" program (from libheif, named "heif-convert" before
   libheif 1.18) lets the optional Image handler OCR HEIF/HEIC images, which
@@ -568,6 +569,8 @@ sub try_binary {
   my $errtype;
 
   my $command = Mail::SpamAssassin::Util::find_executable_in_env_path($bindef->{'binary'});
+  $command = Mail::SpamAssassin::Util::find_executable_in_env_path($bindef->{other_name})
+    if !defined $command && defined $bindef->{other_name};
   if (defined $command) {
     #GET THE VERSION
     if (defined $bindef->{'version_check_params'}) {
