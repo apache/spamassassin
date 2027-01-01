@@ -1487,6 +1487,7 @@ score       UNSUBSCRIBE_PT     2.500	# limit
 body        __URI_DBL_PROTO    m,\b(?:https?:/+){2},i
 
 uri         __URI_DOS_FILE     /^[A-Z]:\\/i
+uri         __URI_TMP_FILE     m,^file:///tmp/,i
 
 #meta        __FORM_LOW_CONTRAST   (__FILL_THIS_FORM_SHORT1 || __FILL_THIS_FORM_SHORT2) && __HTML_FONT_LOW_CONTRAST_MINFP
 #meta        FORM_LOW_CONTRAST     __FORM_LOW_CONTRAST && !__BUGGED_IMG && !__HAS_REPLY_TO && !__DKIM_EXISTS && !__DOS_HAS_LIST_UNSUB && !__MSGID_JAVAMAIL
@@ -4531,4 +4532,10 @@ redirector_pattern                    m;^https?://[^?]+/Jump_ExternalUrl\.php\?u
 # abused in spam
 uri        __URI_RB_GY_REDIR          m,^https?://rb\.gy/,i
 
+# spam/phish message template errors, may have poor S/O if legit senders are also clumsy
+rawbody    __HREF_SELF                /<a\s[^>]{0,200}\bhref\s*=\s*["']?\#["'\s>]/i
+tflags     __HREF_SELF                multiple maxhits=4
+meta       HREF_SELF_MANY             __HREF_SELF >= 4
+describe   HREF_SELF_MANY             Multiple self-reference placeholder URIs
+score      HREF_SELF_MANY             1.500	# limit
 
