@@ -938,8 +938,9 @@ sub _is_encrypted_doc {
   return 1 if $data =~ /(?:<encryption xmlns)/i;
   my $tdata = substr($data, 0, 2000);
   return 1 if index($tdata, $encrypted_marker) > -1;
-  $tdata =~ s/\\0/ /g;
-  return 1 if index($tdata, "E n c r y p t e d P a c k a g e") > -1;
+  # on a copy, $workbook_marker needs the NUL bytes
+  (my $sdata = $tdata) =~ s/\0/ /g;
+  return 1 if index($sdata, "E n c r y p t e d P a c k a g e") > -1;
   return 0 if index($tdata, $workbook_marker) > -1;
   # too short for the offsets below
   return 0 if length($data) <= 0x214;
