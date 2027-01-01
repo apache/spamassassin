@@ -237,6 +237,10 @@ sub _run {      # private
       alarm($isecs); $alarm_tinkered_with = 1;
       $ret = &$sub;
     # dbg("timed: %s post-sub", $id);
+      # A SIGALRM still pending when &$sub returns is handled here, by the
+      # "if", and not in Disarm's DESTROY, where its die would only give an
+      # "(in cleanup)" warning.
+      alarm(0)  if $alarm_tinkered_with;
     }
 
     # Unset the alarm() before we leave eval{ } scope, as that stack-pop
