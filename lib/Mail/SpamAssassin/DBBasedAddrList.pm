@@ -78,6 +78,13 @@ sub new_checker {
       ($mod1, $mod2) = ('R/O', O_RDONLY);
     }
 
+    # In GDBM, use GDBM_NOLOCK because safe_lock has locked the file.
+    if ($dbm_module eq 'GDBM_File') {
+      $mod2 = $self->{is_locked}
+                ? GDBM_File::GDBM_WRCREAT() | GDBM_File::GDBM_NOLOCK()
+                : GDBM_File::GDBM_READER();
+    }
+
     dbg("auto-welcomelist: tie-ing to DB file of type $dbm_module $mod1 in $path");
 
     ($self->{is_locked} && $dbm_module eq 'DB_File') and

@@ -79,12 +79,16 @@ if ($#ARGV == -1) {
   $db = $ARGV[0];
 }
 
+# GDBM_File needs GDBM's flags, DB_File and SDBM_File those of Fcntl
+my ($rw, $ro) = $AnyDBM_File::ISA[0] eq 'GDBM_File'
+  ? (GDBM_File::GDBM_WRITER(), GDBM_File::GDBM_READER()) : (O_RDWR, O_RDONLY);
+
 my %h;
 if ($opt_clean and not $opt_dryrun) {
-  tie %h, "AnyDBM_File",$db, O_RDWR,0600
+  tie %h, "AnyDBM_File",$db, $rw,0600
       or die "Cannot open r/w file $db: $!\n";
 } else {
-  tie %h, "AnyDBM_File",$db, O_RDONLY,0600
+  tie %h, "AnyDBM_File",$db, $ro,0600
       or die "Cannot open file $db: $!\n";
 }
 
